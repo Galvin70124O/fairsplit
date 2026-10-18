@@ -1,5 +1,5 @@
-import { Router } from "express"; import { z } from "zod"; import { prisma } from "../lib/prisma.js"; import { requireAuth } from "../middleware/auth.js"; import { optimizeSettlements } from "../lib/money.js";
-export const groupsRouter=Router(); groupsRouter.use(requireAuth);
+import { createRouter } from "../lib/router.js"; import { z } from "zod"; import { prisma } from "../lib/prisma.js"; import { requireAuth } from "../middleware/auth.js"; import { optimizeSettlements } from "../lib/money.js";
+export const groupsRouter=createRouter(); groupsRouter.use(requireAuth);
 async function member(groupId:string,userId:string){return prisma.groupMember.findUnique({where:{groupId_userId:{groupId,userId}}});}
 groupsRouter.get("/",async(req,res)=>res.json(await prisma.group.findMany({where:{members:{some:{userId:req.auth!.userId}}},include:{members:{include:{user:{select:{id:true,name:true,email:true}}}},_count:{select:{expenses:true}}},orderBy:{createdAt:"desc"}})));
 groupsRouter.post("/",async(req,res)=>{const d=z.object({name:z.string().min(2).max(100)}).parse(req.body);const g=await prisma.group.create({data:{name:d.name,ownerId:req.auth!.userId,members:{create:{userId:req.auth!.userId,role:"OWNER"}}},include:{members:true}});res.status(201).json(g);});
