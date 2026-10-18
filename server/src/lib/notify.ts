@@ -1,7 +1,5 @@
 import { prisma } from "./prisma.js";
-
-export const rupees = (paise: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
+export { formatRupees as rupees } from "./money.js";
 
 /** Settlement updates reuse the existing SETTLEMENT_REMINDER type (no enum change needed). */
 export const notify = (userId: string, message: string) =>

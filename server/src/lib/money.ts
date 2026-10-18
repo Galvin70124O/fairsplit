@@ -1,6 +1,7 @@
 /** Money is always whole minor currency units (paise/cents). */
 export const toCents = (value: number | string) => Math.round(Number(value) * 100);
 export const fromCents = (cents: number) => cents / 100;
+export const formatRupees = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
 export function splitCents(total: number, weights: number[]): number[] {
   if (!Number.isInteger(total) || total < 0 || !weights.length || weights.some(w => !Number.isFinite(w) || w < 0)) throw new Error("Invalid split");
   const sum = weights.reduce((a,b) => a+b, 0); if (sum <= 0) throw new Error("Split values must total above zero");

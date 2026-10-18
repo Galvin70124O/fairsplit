@@ -19,6 +19,7 @@
   --pos-soft: rgba(52, 211, 153, .12);
   --neg-soft: rgba(248, 113, 113, .12);
   --neg-ink: #1f0707;
+  --chart: #14a877; /* emerald inside the dark chart lightness band (validated) */
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, .12);
   --shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 20px 40px -24px rgba(0, 0, 0, .8);
@@ -49,6 +50,7 @@
   --pos-soft: rgba(4, 120, 87, .1);
   --neg-soft: rgba(220, 38, 38, .08);
   --neg-ink: #ffffff;
+  --chart: #047857;
   --warn: #b45309;
   --warn-soft: rgba(245, 158, 11, .14);
   --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 12px 32px -20px rgba(15, 23, 42, .25);
@@ -282,6 +284,22 @@ textarea { min-height: 72px; resize: vertical; }
 .paid { display: inline-block; white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 1px 7px; margin-left: 6px; }
 .split-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
 .split-foot .ok { color: var(--pos); }
+
+/* Spending trend chart (single series: no legend; colours from tokens so both themes work) */
+.trend { margin: 0; }
+.trend-chart { margin: 0 -4px; }
+.trend .bar-actual { fill: var(--chart); }
+.trend .bar-rest { fill: color-mix(in srgb, var(--chart) 22%, var(--surface)); stroke: var(--chart); stroke-width: 1.5; }
+.trend .recharts-cartesian-grid line { stroke: var(--line); }
+.trend .recharts-cartesian-axis-tick-value { fill: var(--muted); font-size: 12px; font-family: var(--font); }
+.trend .chart-cursor { fill: var(--surface-2); }
+.chart-tip { display: grid; gap: 1px; padding: 8px 10px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5); font-size: 12px; color: var(--muted); }
+.chart-tip b { color: var(--ink); font-size: 14px; font-weight: 600; }
+.chart-tip span + b { margin-top: 5px; }
+.trend figcaption { display: grid; gap: 3px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.trend figcaption b { font-weight: 600; }
+.trend figcaption small { line-height: 1.45; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Row action menu */
 .menu { position: relative; flex: none; }

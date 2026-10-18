@@ -2,14 +2,19 @@ import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Plus, Receipt, Target, Users } from "lucide-react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
+import TrendChart, { Trend } from "../TrendChart";
 import { AvatarStack, CatBubble, CatIcon, Empty, ErrorText, Loading, User, catColor, firstName, money, shortDate } from "../ui";
 
 export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go: (p: string) => void; openGroup: (id: string) => void; onEdit: (expenseId: string) => void }) {
   const [d, setD] = useState<any>();
   const [groups, setGroups] = useState<any[]>([]);
+  const [trend, setTrend] = useState<Trend>();
   const [err, setErr] = useState("");
 
-  const load = () => api("/dashboard").then(setD).catch(e => setErr(e.message));
+  const load = () => {
+    api("/dashboard/trend").then(setTrend).catch(() => setTrend(undefined));
+    return api("/dashboard").then(setD).catch(e => setErr(e.message));
+  };
   useEffect(() => {
     load();
     api("/groups").then(setGroups).catch(() => setGroups([]));
@@ -54,6 +59,13 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
           tone={d.remainingBudgetCents < 0 ? "neg" : undefined} sub={d.remainingBudgetCents < 0 ? "Over budget" : undefined} />
         <Stat icon={<Users size={16} />} label="Active groups" value={String(groups.length)} />
       </div>
+
+      {trend && (
+        <section className="card">
+          <div className="card-head"><h2>Spending trend</h2><small>Your share, last 6 months</small></div>
+          <TrendChart trend={trend} />
+        </section>
+      )}
 
       <div className="grid">
         <section className="card">
