@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum SplitMethod {
+ EQUAL
+ EXACT
+ PERCENTAGE
+ SHARES
+ CUSTOM
+}
+enum Frequency {
+ WEEKLY
+ MONTHLY
+ CUSTOM
+}
+enum NotificationType {
+ PAYMENT_REMINDER
+ BUDGET_WARNING
+ SETTLEMENT_REMINDER
+ RECURRING_EXPENSE
+}
+model User {
+ id String @id @default(cuid())
+ name String
+ email String @unique
+ passwordHash String
+ currency String @default("INR")
+ createdAt DateTime @default(now())
+ groupsOwned Group[] @relation("Owner")
+ memberships GroupMember[]
+ expensesPaid Expense[] @relation("Payer")
+ shares ExpenseParticipant[]
+ budgets Budget[]
+ notifications Notification[]
+ settlementsPaid Settlement[] @relation("SettlementPayer")
+ settlementsReceived Settlement[] @relation("SettlementReceiver")
+}
+model Group {
+ id String @id @default(cuid())
+ name String
+ inviteCode String @unique @default(cuid())
+ ownerId String
+ owner User @relation("Owner",fields:[ownerId],references:[id])
+ createdAt DateTime @default(now())
+ members GroupMember[]
+ expenses Expense[]
+ settlements Settlement[]
+ recurringExpenses RecurringExpense[]
+ @@index([ownerId])
+}
+model GroupMember {
+ id String @id @default(cuid())
+ groupId String
+ userId String
+ role String @default("MEMBER")
+ group Group @relation(fields:[groupId],references:[id],onDelete:Cascade)
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@unique([groupId,userId])
+ @@index([userId])
+}
+model Category {
+ id String @id @default(cuid())
+ name String @unique
+ color String @default("#198754")
+ expenses Expense[]
+ budgets Budget[]
+ recurringExpenses RecurringExpense[]
+}
+model Expense {
+ id String @id @default(cuid())
+ description String
+ amountCents Int
+ date DateTime @default(now())
+ notes String?
+ receiptUrl String?
+ splitMethod SplitMethod
+ groupId String?
+ categoryId String
+ payerId String
+ createdAt DateTime @default(now())
+ group Group? @relation(fields:[groupId],references:[id],onDelete:SetNull)
+ category Category @relation(fields:[categoryId],references:[id])
+ payer User @relation("Payer",fields:[payerId],references:[id])
+ participants ExpenseParticipant[]
+ @@index([payerId,date])
+ @@index([groupId,date])
+}
+model ExpenseParticipant {
+ id String @id @default(cuid())
+ expenseId String
+ userId String
+ shareCents Int
+ value Int?
+ expense Expense @relation(fields:[expenseId],references:[id],onDelete:Cascade)
+ user User @relation(fields:[userId],references:[id])
+ @@unique([expenseId,userId])
+ @@index([userId])
+}
+model Settlement {
+ id String @id @default(cuid())
+ groupId String
+ payerId String
+ receiverId String
+ amountCents Int
+ settledAt DateTime?
+ createdAt DateTime @default(now())
+ group Group @relation(fields:[groupId],references:[id],onDelete:Cascade)
+ payer User @relation("SettlementPayer",fields:[payerId],references:[id])
+ receiver User @relation("SettlementReceiver",fields:[receiverId],references:[id])
+ @@index([groupId])
+}
+model Budget {
+ id String @id @default(cuid())
+ userId String
+ categoryId String
+ month DateTime
+ limitCents Int
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ category Category @relation(fields:[categoryId],references:[id])
+ @@unique([userId,categoryId,month])
+}
+model RecurringExpense {
+ id String @id @default(cuid())
+ description String
+ amountCents Int
+ frequency Frequency
+ intervalDays Int?
+ startDate DateTime
+ endDate DateTime?
+ nextRunAt DateTime
+ splitMethod SplitMethod
+ groupId String?
+ categoryId String
+ payerId String
+ participantIds String[]
+ active Boolean @default(true)
+ group Group? @relation(fields:[groupId],references:[id])
+ category Category @relation(fields:[categoryId],references:[id])
+ @@index([nextRunAt,active])
+}
+model Notification {
+ id String @id @default(cuid())
+ userId String
+ type NotificationType
+ message String
+ readAt DateTime?
+ createdAt DateTime @default(now())
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ @@index([userId,readAt])
+}

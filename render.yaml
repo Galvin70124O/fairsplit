@@ -1,0 +1,17 @@
+# Render Blueprint: one free web service that serves the API and the built React app.
+services:
+  - type: web
+    name: fairsplit
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm run start -w server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false   # paste your Neon connection string when Render asks
+      - key: JWT_SECRET
+        generateValue: true
