@@ -28,10 +28,12 @@ for (const action of ["confirm", "reject"] as const) {
 
 // The payer can withdraw a payment they marked by mistake, but only before it is confirmed or rejected.
 settlementsRouter.delete("/:id", async (req, res) => {
-  const s = await prisma.settlement.findUnique({ where: { id: req.params.id } });
+  const s = await prisma.settlement.findUnique({ where: { id: req.params.id }, include: { group: { select: { name: true } }, payer: { select: { name: true } } } });
   if (!s) return res.status(404).json({ error: "Payment not found" });
   if (s.payerId !== req.auth!.userId) return res.status(403).json({ error: "Only the payer can cancel this payment" });
   if (s.status !== "PENDING") return res.status(409).json({ error: "Only pending payments can be cancelled" });
   await prisma.settlement.delete({ where: { id: s.id } });
+  // The receiver was asked to confirm it, so tell them it no longer needs confirming.
+  await notify(s.receiverId, `${s.payer.name} cancelled the ${rupees(s.amountCents)} payment they marked in ${s.group.name}. Nothing to confirm.`);
   res.status(204).end();
 });

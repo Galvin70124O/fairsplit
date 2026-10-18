@@ -11,7 +11,7 @@ Budget-aware expense manager for hostel students (college project).
 - On Windows PowerShell use `npm.cmd` instead of `npm`.
 - Setup: copy `.env.example` to `.env`, then `docker compose up -d postgres`, `npm install`, `npm run db:generate`, `npm run db:migrate -- --name init`, optionally `npm run db:seed` (demo password `password123`).
 - Start: `npm run dev` (runs server and client together via concurrently).
-- Tests: `npm test` (Vitest, run from `server/`; covers `server/src/lib/money.test.ts` and `client/src/split.test.ts`).
+- Tests: `npm test` (Vitest, run from `server/`; covers `server/src/lib/*.test.ts` and `client/src/split.test.ts`).
 - Build: `npm run build`.
 
 ## Status
@@ -21,7 +21,13 @@ Budget-aware expense manager for hostel students (college project).
 - Done (2026-10-18): UI restyled to a modern fintech look: dark by default, minimal, one emerald accent, lucide icons and no emoji, with Inter + Space Grotesk fonts. Shared pieces are in `client/src/ui.tsx`, with one file per page in `client/src/pages/`. Desktop has a sidebar; phones (<=760px) get a top bar, a bottom tab bar and a floating add button. Light/dark tokens are in `client/src/styles.css`, and the theme choice is saved in localStorage (`fairsplit_theme_v2`). The Budgets page can create/update monthly budgets.
 - Fixed (2026-10-18): the restyle review brought `--muted` (both themes), the light `--accent`/`--pos` (now emerald-700) and the avatar initials to WCAG AA contrast (>= 4.5:1). The add-expense form rows are balanced (Description full width, Amount + Date paired). Every page was checked at 1280px and 375px in dark and light with no console errors.
 - Fixed (2026-10-18): the Dashboard "Budget left" figure used a local-time month start and missed budgets (stored at UTC month start) on non-UTC machines. The add-expense form overflowed its card at 375px. Logging out now resets the page and selected group. Each page was checked at 1280px and 375px in light and dark mode with no console errors.
-- Partial: recurring-expense management has schema/API groundwork but no UI.
+- Done (2026-10-18): settle-up. `Settlement` has status PENDING/CONFIRMED/REJECTED, method UPI/CASH, reference and confirmedAt (migration `settlement_status`). Balances come from `groupBalances()` in `money.ts`: expenses plus CONFIRMED settlements, before `optimizeSettlements`. The payer marks a payment, the receiver confirms or rejects it, and the payer can cancel it while it is pending (routes in `groups.ts` and `routes/settlements.ts`). Each step notifies the other person (type `SETTLEMENT_REMINDER`).
+- Done (2026-10-18): edit/delete expenses (`PUT`/`DELETE /api/expenses/:id`, payer or group owner only; one shared `parseExpense()`). Edit reuses `AddExpense` with `expenseId`. Stored `ExpenseParticipant.value` is paise for EXACT and hundredths for PERCENTAGE/SHARES (the Int column used to truncate 33.33 to 33); `editValues()` in `split.ts` rebuilds the form, including from older rows.
+- Done (2026-10-18): dashboard forecast. `GET /api/dashboard/trend` returns 6 UTC months of my share plus `forecastMonth()` (`server/src/lib/forecast.ts`): daily pace, blended with the 3-month average before day 7. It is shown as a recharts column chart (`client/src/TrendChart.tsx`).
+- Done (2026-10-18): polish. Reusable `Modal` (Esc, focus trap, bottom sheet on phones), toasts (`client/src/toast.tsx`), skeleton loaders, `:focus-visible` ring.
+- Fixed (2026-10-18): Express 4 ignored rejected promises, so any thrown error in an async route crashed the API. All routers use `createRouter()` (`server/src/lib/router.ts`), and `HttpError` sets the response status.
+- Test data (2026-10-18): all "TEST" expenses were deleted. The "TEST Settle-up" group (Galvin + Charan) remains with one CONFIRMED and one REJECTED settlement, because the API cannot delete those or groups.
+- Partial: recurring-expense management has schema/API groundwork but no UI. Groups can't be deleted yet.
 - Not started: recurring-expense scheduler (worker/cron), real OCR for receipts (returns "not configured"), real AI provider (data-based fallback only).
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.
 
