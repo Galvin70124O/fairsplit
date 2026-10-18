@@ -72,3 +72,21 @@ describe("forecastMonth", () => {
       expect(Number.isInteger(f[k])).toBe(true);
   });
 });
+
+describe("forecastMonth with recurring templates", () => {
+  const rentTpl = { id: "t-rent", description: "Room rent", myShareCents: 480000, nextRunAt: d("2026-10-25") };
+  it("adds a template's bill once when it hasn't been created yet this month", () => {
+    const f = forecastMonth({ today: d("2026-10-20"), items: [...history], templates: [rentTpl] });
+    // Rent comes from the template (₹4,800); electricity still comes from the description heuristic. Rent is not counted twice.
+    expect(f.fixedExpectedCents).toBe(480000 + 44200);
+  });
+  it("counts a bill created by the template as paid, even with a description the heuristic wouldn't match", () => {
+    const bill = { ...item("Hostel dues", "2026-10-25", 4800), recurringId: "t-rent" };
+    const f = forecastMonth({ today: d("2026-10-26"), items: [bill], templates: [{ ...rentTpl, nextRunAt: d("2026-11-25") }] });
+    expect(f).toMatchObject({ fixedPaidCents: 480000, fixedExpectedCents: 0, variableSoFarCents: 0 });
+  });
+  it("doesn't expect a template whose next bill falls in a later month", () => {
+    const f = forecastMonth({ today: d("2026-10-20"), items: [], templates: [{ ...rentTpl, nextRunAt: d("2026-11-01") }] });
+    expect(f.fixedExpectedCents).toBe(0);
+  });
+});

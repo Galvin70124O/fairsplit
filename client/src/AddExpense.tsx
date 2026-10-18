@@ -39,6 +39,11 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const [afford, setAfford] = useState<any>();
+  // Monthly repeat (new expenses only): null = off, otherwise the day of month (1-28).
+  const [repeatDay, setRepeatDay] = useState<number | null>(null);
+  // The budget hint only makes sense for people who have set a budget this month.
+  const [hasBudget, setHasBudget] = useState(false);
+  useEffect(() => { api(`/budgets?month=${new Date().toISOString().slice(0, 7)}-01`).then(b => setHasBudget(b.length > 0)).catch(() => setHasBudget(false)); }, []);
   const [loaded, setLoaded] = useState(!expenseId);
   const toast = useToast();
   // When editing, the saved payer/participants/values are applied once that group's members have loaded.
@@ -150,9 +155,10 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
           groupId: f.groupId || null,
           payerId: isGroup ? f.payerId : me.id,
           participants,
+          ...(!expenseId && repeatDay && { repeatMonthly: { dayOfMonth: repeatDay } }),
         }),
       });
-      toast(expenseId ? "Changes saved" : `Added ${f.description}`);
+      toast(expenseId ? "Changes saved" : repeatDay ? `Added ${f.description}. It repeats on day ${repeatDay} each month.` : `Added ${f.description}`);
       // Open the group this expense was saved to, which may differ from the one App last selected.
       if (isGroup) select?.(f.groupId);
       go(isGroup ? "group" : "expenses");
@@ -243,6 +249,24 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
               </div>
             )}
 
+            {!expenseId && (
+              <div className="field full repeat">
+                <label className="check">
+                  <input type="checkbox" checked={repeatDay !== null}
+                    onChange={e => setRepeatDay(e.target.checked ? Math.min(28, Number(f.date.slice(8, 10)) || 1) : null)} />
+                  <span>Repeats monthly</span>
+                </label>
+                {repeatDay !== null && (
+                  <label className="inline-field">on day
+                    <select value={repeatDay} onChange={e => setRepeatDay(Number(e.target.value))} aria-label="Day of month">
+                      {Array.from({ length: 28 }, (_, i) => i + 1).map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                    of each month
+                  </label>
+                )}
+                {repeatDay !== null && <span className="hint">This is the first bill. FairSplit adds the next one on day {repeatDay} of each month, split the same way, until you pause or delete it from the group page.</span>}
+              </div>
+            )}
             <label className="field full"><span>Notes <span className="hint">(optional)</span></span>
               <textarea value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
             </label>
@@ -266,7 +290,7 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
               {payerShares ? "." : `. ${payerName} isn't included in the split, so they cover the others in full.`}
             </p>
           )}
-          {afford && myShare > 0 && !expenseId && (
+          {afford && hasBudget && myShare > 0 && !expenseId && (
             <p className="note">
               Your share is {afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than all"} of your remaining
               budget this month. {money(afford.remainingCents - myShare)} left after this.

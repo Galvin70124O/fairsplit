@@ -242,6 +242,31 @@ async function main() {
   await writeExpenses(goaTrip.id, goaDrafts);
   await writeExpenses(cseTeam.id, cseDrafts);
   await writeSettlements(room214.id, roomSettlements);
+
+  // ---- Recurring templates for Room 214's fixed bills, linked to the months already above ----
+  // Each existing bill gets (recurringExpenseId, recurringPeriod), so the scheduler treats those months as done
+  // and only creates next month's bill. Stable ids keep this idempotent.
+  const templates = [
+    { id: "demo-rec-rent", key: "rent", description: "Room rent", amountCents: r(24000), category: "Rent", payer: P, day: 1 },
+    { id: "demo-rec-wifi", key: "wifi", description: "ACT Fibernet, monthly plan", amountCents: r(1199), category: "Utilities", payer: A, day: 5 },
+    { id: "demo-rec-mess", key: "mess", description: "Mess fee", amountCents: r(14000), category: "Food", payer: R, day: 10 },
+  ];
+  const periods = [0, 1, 2, 3, 4, 5].map(o => new Date(Date.UTC(Y, M - o, 1)).toISOString().slice(0, 7));
+  for (const t of templates) {
+    const data = {
+      description: t.description, amountCents: t.amountCents, frequency: "MONTHLY" as const, startDate: day(5, t.day), dayOfMonth: t.day,
+      nextRunAt: new Date(Date.UTC(Y, M + 1, t.day)), splitMethod: "EQUAL" as const, groupId: room214.id, categoryId: cat[t.category],
+      payerId: t.payer, participantIds: all, participantValues: all.map(() => 1), active: true,
+    };
+    await prisma.recurringExpense.upsert({ where: { id: t.id }, create: { id: t.id, ...data }, update: data });
+    // A bill the scheduler created for one of these months would clash with the demo bill: remove it first.
+    await prisma.expense.deleteMany({ where: { recurringExpenseId: t.id, recurringPeriod: { in: periods }, NOT: { id: { startsWith: "demo-" } } } });
+    for (let o = 0; o <= 5; o++) {
+      const id = `demo-r214-m${o}-${t.key}`;
+      const e = await prisma.expense.findUnique({ where: { id }, select: { date: true } });
+      if (e) await prisma.expense.update({ where: { id }, data: { recurringExpenseId: t.id, recurringPeriod: e.date.toISOString().slice(0, 7) } });
+    }
+  }
   await writeSettlements(goaTrip.id, goaSettlements);
 
   // The seeded "Project supplies" belongs in Projects.

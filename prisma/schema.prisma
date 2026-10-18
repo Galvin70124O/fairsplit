@@ -88,10 +88,14 @@ model Expense {
  categoryId String
  payerId String
  createdAt DateTime @default(now())
+ recurringExpenseId String? // set on bills created from a RecurringExpense template
+ recurringPeriod String? // "YYYY-MM" of that bill; unique per template, so a month is never created twice
+ recurringExpense RecurringExpense? @relation(fields:[recurringExpenseId],references:[id],onDelete:SetNull)
  group Group? @relation(fields:[groupId],references:[id],onDelete:SetNull)
  category Category @relation(fields:[categoryId],references:[id])
  payer User @relation("Payer",fields:[payerId],references:[id])
  participants ExpenseParticipant[]
+ @@unique([recurringExpenseId,recurringPeriod])
  @@index([payerId,date])
  @@index([groupId,date])
 }
@@ -147,7 +151,11 @@ model RecurringExpense {
  categoryId String
  payerId String
  participantIds String[]
+ participantValues Int[] // same encoding as ExpenseParticipant.value (EXACT paise, PERCENTAGE/SHARES hundredths, EQUAL 1)
+ dayOfMonth Int @default(1) // 1-28, so every month has that day
+ lastRunAt DateTime?
  active Boolean @default(true)
+ expenses Expense[]
  group Group? @relation(fields:[groupId],references:[id])
  category Category @relation(fields:[categoryId],references:[id])
  @@index([nextRunAt,active])

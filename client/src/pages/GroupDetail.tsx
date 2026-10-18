@@ -3,6 +3,7 @@ import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
 import UpiPay, { isDemoUpi } from "../UpiPay";
 import { GroupSettings, MemberExit } from "../GroupManage";
+import RecurringBills from "../RecurringBills";
 import { AvatarRow, Empty, ErrorText, Loading, Modal, MonthRow, PageHead, SkeletonRows, User, byMonth, money, shortDate } from "../ui";
 
 const PAGE = 15;
@@ -201,6 +202,8 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
           )}
         </div>
       </section>
+
+      <RecurringBills groupId={id} meId={me?.id} ownerId={g.ownerId} onChanged={() => { loadGroup(g.expenses.length); loadMoney(); }} />
 
       <section className="section">
         <div className="section-head"><h2>Payment history</h2></div>
