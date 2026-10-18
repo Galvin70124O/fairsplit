@@ -26,7 +26,7 @@ Budget-aware expense manager for hostel students (college project).
 - Done (2026-10-18): dashboard forecast. `GET /api/dashboard/trend` returns 6 UTC months of my share plus `forecastMonth()` (`server/src/lib/forecast.ts`): daily pace, blended with the 3-month average before day 7. It is shown as a recharts column chart (`client/src/TrendChart.tsx`).
 - Done (2026-10-18): polish. Reusable `Modal` (Esc, focus trap, bottom sheet on phones), toasts (`client/src/toast.tsx`), skeleton loaders, `:focus-visible` ring.
 - Fixed (2026-10-18): Express 4 ignored rejected promises, so any thrown error in an async route crashed the API. All routers use `createRouter()` (`server/src/lib/router.ts`), and `HttpError` sets the response status.
-- Test data (2026-10-18): all "TEST" expenses were deleted. The "TEST Settle-up" group (Galvin + Charan) remains with one CONFIRMED and one REJECTED settlement, because the API cannot delete those or groups.
+- Test data (2026-10-18): all "TEST" expenses were deleted through the API. A one-off script then removed the "TEST Settle-up" group (2 memberships, 2 settlements) and the 6 test settlement notifications. The DB now holds only the seed data: CSE Project Team with "Project supplies".
 - Partial: recurring-expense management has schema/API groundwork but no UI. Groups can't be deleted yet.
 - Not started: recurring-expense scheduler (worker/cron), real OCR for receipts (returns "not configured"), real AI provider (data-based fallback only).
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.
