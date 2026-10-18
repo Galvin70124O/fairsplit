@@ -7,7 +7,11 @@ import type { PublicPath } from "../App";
 const SAMPLE_TREND: Trend = {
   months: [["2026-05", 382000], ["2026-06", 410500], ["2026-07", 526000], ["2026-08", 448000], ["2026-09", 469000], ["2026-10", 421575]]
     .map(([month, spentCents]) => ({ month: month as string, spentCents: spentCents as number })),
-  current: { month: "2026-10", spentCents: 421575, projectedCents: 594038, day: 22, daysInMonth: 31, method: "Daily pace: ₹4,215.75 spent in 22 days is ₹191.63/day × 31 days = ₹5,940.38." },
+  current: {
+    month: "2026-10", spentCents: 421575, projectedCents: 484404, day: 22, daysInMonth: 31,
+    fixedPaidCents: 312000, fixedExpectedCents: 18000, variableSoFarCents: 109575, variableProjectedCents: 44829, variablePerDayCents: 4981,
+    method: "₹3,300.00 in recurring bills (₹3,120.00 paid, ₹180.00 still due) + ₹1,095.75 variable so far + 9 days at ₹49.81/day.",
+  },
 };
 const SAMPLE_EXPENSES = [
   ["14 Oct", "Mess bill, October", "Room 214", "You", 145000],
@@ -149,7 +153,7 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
               <article className="lp-feature">
                 <div>
                   <h3>Budgets with a month-end forecast</h3>
-                  <p>Set a monthly limit per category and get a notification at 80%. The forecast projects your month from your daily pace, and in the first week blends in your three-month average so one large bill doesn't skew it.</p>
+                  <p>Set a monthly limit per category and get a notification at 80%. The forecast counts recurring bills such as rent once, at their usual amount, and projects only the rest from your daily pace, so paying rent on the 1st doesn't inflate the month.</p>
                 </div>
                 <div className="panel" aria-hidden="true">
                   <table className="table static">
@@ -162,7 +166,7 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
                       })}
                     </tbody>
                   </table>
-                  <p className="panel-pad text-2" style={{ borderTop: "1px solid var(--border)" }}>Projected <b className="num">{money(594038)}</b> by month end, from your daily pace</p>
+                  <p className="panel-pad text-2" style={{ borderTop: "1px solid var(--border)" }}>Projected <b className="num">{money(SAMPLE_TREND.current.projectedCents)}</b> by month end</p>
                 </div>
               </article>
             </div>

@@ -3,7 +3,10 @@ import { money } from "./ui";
 
 export type Trend = {
   months: { month: string; spentCents: number }[];
-  current: { month: string; spentCents: number; projectedCents: number; method: string; day: number; daysInMonth: number };
+  current: {
+    month: string; spentCents: number; projectedCents: number; method: string; day: number; daysInMonth: number;
+    fixedPaidCents: number; fixedExpectedCents: number; variableSoFarCents: number; variableProjectedCents: number; variablePerDayCents: number;
+  };
 };
 type Row = { label: string; actual: number; rest: number; current: boolean };
 
@@ -36,6 +39,7 @@ function Tip({ active, payload }: any) {
 
 /** My share per month for six months. The current month shows spent (solid) plus the projected rest (dashed). */
 export default function TrendChart({ trend }: { trend: Trend }) {
+  const c = trend.current;
   const rows: Row[] = trend.months.map(m => {
     const current = m.month === trend.current.month;
     return { label: monthLabel(m.month), actual: m.spentCents, rest: current ? Math.max(0, trend.current.projectedCents - m.spentCents) : 0, current };
@@ -61,8 +65,11 @@ export default function TrendChart({ trend }: { trend: Trend }) {
       </table>
       <figcaption>
         <div>
-          <p>Projected <b className="num">{money(trend.current.projectedCents)}</b> by month end</p>
-          <small>{trend.current.method}</small>
+          <p>
+            Projected <b className="num">{money(c.projectedCents)}</b> by month end: <span className="num">{money(c.fixedPaidCents + c.fixedExpectedCents)}</span> fixed
+            bills + <span className="num">{money(c.variableSoFarCents + c.variableProjectedCents)}</span> variable spending at <span className="num">{money(c.variablePerDayCents)}</span>/day.
+          </p>
+          <small>{c.method}</small>
         </div>
         <div className="trend-legend" aria-hidden="true"><span><i /> Spent</span><span><i className="dashed" /> Projected</span></div>
       </figcaption>

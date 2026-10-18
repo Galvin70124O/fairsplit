@@ -6,11 +6,12 @@ dashboardRouter.get("/trend",async(req,res)=>{
   const userId=req.auth!.userId,now=new Date(),y=now.getUTCFullYear(),m=now.getUTCMonth();
   const starts=Array.from({length:6},(_,i)=>new Date(Date.UTC(y,m-5+i,1)));
   const end=new Date(Date.UTC(y,m+1,1));
-  const shares=await prisma.expenseParticipant.findMany({where:{userId,expense:{date:{gte:starts[0],lt:end}}},select:{shareCents:true,expense:{select:{date:true}}}});
+  const shares=await prisma.expenseParticipant.findMany({where:{userId,expense:{date:{gte:starts[0],lt:end}}},select:{shareCents:true,expense:{select:{date:true,description:true}}}});
   const totals=starts.map(()=>0);
   for(const s of shares){const d=s.expense.date,i=(d.getUTCFullYear()-starts[0].getUTCFullYear())*12+d.getUTCMonth()-starts[0].getUTCMonth();if(i>=0&&i<6)totals[i]+=s.shareCents;}
   const daysInMonth=new Date(Date.UTC(y,m+1,0)).getUTCDate(),day=now.getUTCDate();
-  const forecast=forecastMonth({spentCents:totals[5],day,daysInMonth,previousMonthsCents:totals.slice(2,5)});
+  // Recurring bills are recognised from the previous 3 months, so pass this month and those three.
+  const forecast=forecastMonth({today:now,items:shares.map(s=>({description:s.expense.description,date:s.expense.date,shareCents:s.shareCents}))});
   res.json({
     months:starts.map((d,i)=>({month:d.toISOString().slice(0,7),spentCents:totals[i]})),
     current:{month:starts[5].toISOString().slice(0,7),spentCents:totals[5],day,daysInMonth,...forecast},

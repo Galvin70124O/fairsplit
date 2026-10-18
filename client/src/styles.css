@@ -200,6 +200,9 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .table .col-date { width: 88px; color: var(--text-2); white-space: nowrap; }
 .table tr.clickable { cursor: pointer; }
 .table.static th { position: static; }
+.table .month-row th { position: static; height: 32px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; font-weight: 600; color: var(--text); border-radius: 0; }
+.table tbody tr.month-row:hover th { background: var(--panel); }
+.table-more { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13px; }
 
 /* Simple rows (side lists) */
 .rows { list-style: none; margin: 0; padding: 0; }

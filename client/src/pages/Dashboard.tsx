@@ -10,6 +10,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
   const [d, setD] = useState<any>();
   const [trend, setTrend] = useState<Trend | null>(); // undefined = loading, null = unavailable
   const [groups, setGroups] = useState<GroupBalance[]>();
+  const [budgets, setBudgets] = useState<{ limitCents: number; spentCents: number }[]>();
   const [err, setErr] = useState("");
 
   // Per-group balances (all expenses + confirmed payments) drive both the summary and "Balances by group".
@@ -20,6 +21,8 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
   const load = () => {
     api("/dashboard/trend").then(setTrend).catch(() => setTrend(null));
     loadBalances();
+    // Same data as the Budgets page, so the Overview figure always matches it.
+    api(`/budgets?month=${new Date().toISOString().slice(0, 7)}-01`).then(setBudgets).catch(() => setBudgets([]));
     return api("/dashboard").then(setD).catch(e => setErr(e.message));
   };
   useEffect(() => { if (me) load(); }, [me?.id]);
@@ -29,7 +32,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
 
   const owed = (groups ?? []).reduce((a, g) => a + Math.max(0, g.balance), 0);
   const owe = (groups ?? []).reduce((a, g) => a + Math.max(0, -g.balance), 0);
-  const budget = d.remainingBudgetCents + d.totalSpendingCents;
+  const budgeted = (budgets ?? []).reduce((a, b) => ({ limit: a.limit + b.limitCents, spent: a.spent + b.spentCents }), { limit: 0, spent: 0 });
   const cats = Object.entries(d.categoryBreakdown as Record<string, number>).sort((a, b) => b[1] - a[1]);
   const maxCat = Math.max(1, ...cats.map(([, v]) => v));
   const groupName = (id?: string) => groups?.find(g => g.id === id)?.name;
@@ -51,9 +54,18 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
           <small>{owe ? "Settle from the group page" : "Nothing to pay"}</small>
         </div>
         <div>
-          <span>Spent this month</span>
-          <strong className="num">{money(d.totalSpendingCents)}</strong>
-          <small>{budget > 0 ? <>of <span className="num">{money(budget)}</span> budget</> : "No monthly budget set"}</small>
+          <span>Budget this month</span>
+          {!budgets ? <Skeleton w={96} h={28} /> : budgets.length ? (
+            <>
+              <strong className={`num${budgeted.spent > budgeted.limit ? " neg" : ""}`}>{money(budgeted.spent)}</strong>
+              <small>of <span className="num">{money(budgeted.limit)}</span> budgeted · <button className="link small" onClick={() => go("budgets")}>Budgets</button></small>
+            </>
+          ) : (
+            <>
+              <strong className="muted">No budget set</strong>
+              <small><button className="link small" onClick={() => go("budgets")}>Set a budget</button></small>
+            </>
+          )}
         </div>
       </section>
 

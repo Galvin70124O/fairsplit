@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
-import { Empty, ErrorText, PageHead, SkeletonRows, User, money, shortDate } from "../ui";
+import { Empty, ErrorText, MonthRow, PageHead, SkeletonRows, User, byMonth, money, shortDate } from "../ui";
+
+const PAGE = 15;
 
 /** Last day of a "YYYY-MM" month, as YYYY-MM-DD (expense dates are stored at UTC midnight). */
 const monthEnd = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
 export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
   const [x, setX] = useState<any[]>();
+  const [page, setPage] = useState({ total: 0, myShareCents: 0 });
+  const [more, setMore] = useState(false);
   const [groups, setGroups] = useState<any[]>([]);
   const [cats, setCats] = useState<any[]>([]);
   const [q, setQ] = useState({ search: "", groupId: "", categoryId: "", month: "" });
@@ -18,21 +22,28 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
     api("/categories").then(setCats).catch(() => {});
   }, []);
 
-  const load = () => {
-    const params = new URLSearchParams();
+  const query = (take: number, skip = 0) => {
+    const params = new URLSearchParams({ take: String(take), skip: String(skip) });
     if (q.search) params.set("search", q.search);
     if (q.groupId) params.set("groupId", q.groupId);
     if (q.categoryId) params.set("categoryId", q.categoryId);
     if (q.month) { params.set("from", `${q.month}-01`); params.set("to", monthEnd(q.month)); }
-    return api(`/expenses?${params}`).then(setX).catch(e => setErr(e.message));
+    return api(`/expenses?${params}`);
   };
+  // Pages of 15, newest first; total and "your share" in the footer cover every matching expense.
+  const load = (count = PAGE) => query(Math.max(PAGE, count)).then(r => { setX(r.items); setPage({ total: r.total, myShareCents: r.myShareCents }); }).catch(e => setErr(e.message));
+  async function showMore() {
+    setMore(true);
+    try { const r = await query(PAGE, x?.length ?? 0); setX(cur => [...(cur ?? []), ...r.items]); setPage({ total: r.total, myShareCents: r.myShareCents }); }
+    catch (e: any) { setErr(e.message); }
+    finally { setMore(false); }
+  }
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);
   }, [q]);
 
   const filtered = !!(q.search || q.groupId || q.categoryId || q.month);
-  const total = (x ?? []).reduce((a, e) => a + (e.participants.find((p: any) => p.userId === me?.id)?.shareCents ?? 0), 0);
 
   return (
     <>
@@ -60,7 +71,7 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
               </tr>
             </thead>
             <tbody>
-              {x.map(e => {
+              {byMonth<any>(x).flatMap(([label, rows]) => [<MonthRow key={label} label={label} cols={8} />, ...rows.map(e => {
                 // The signed-in user's own share, not whoever happens to be listed first.
                 const mine = e.participants.find((p: any) => p.userId === me?.id)?.shareCents ?? 0;
                 const paidBy = e.payer.id === me?.id ? "You" : e.payer.name;
@@ -73,18 +84,27 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
                     <td className="hide-sm text-2">{paidBy}</td>
                     <td className="num hide-sm">{money(e.amountCents)}</td>
                     <td className="num">{money(mine)}</td>
-                    <td className="col-menu"><ExpenseMenu expense={e} meId={me?.id} onEdit={onEdit} onDeleted={load} /></td>
+                    <td className="col-menu"><ExpenseMenu expense={e} meId={me?.id} onEdit={onEdit} onDeleted={() => load(x.length)} /></td>
                   </tr>
                 );
-              })}
+              })])}
             </tbody>
             <tfoot>
-              <tr><td colSpan={2} className="text-2">{x.length} expense{x.length === 1 ? "" : "s"}</td><td className="hide-sm" colSpan={4} /><td className="num"><b>{money(total)}</b></td><td /></tr>
+              <tr>
+                <td colSpan={2} className="text-2">{x.length < page.total ? `Showing ${x.length} of ${page.total} expenses` : `${page.total} expense${page.total === 1 ? "" : "s"}`}</td>
+                <td className="hide-sm" colSpan={4} /><td className="num"><b>{money(page.myShareCents)}</b></td><td />
+              </tr>
             </tfoot>
           </table>
         ) : filtered
           ? <Empty text="No expenses match these filters." action={<button className="link" onClick={() => setQ({ search: "", groupId: "", categoryId: "", month: "" })}>Clear filters</button>} />
           : <Empty text="No expenses yet." action={<button className="link" onClick={() => go("add")}>Add an expense</button>} />}
+        {x && x.length < page.total && (
+          <div className="table-more">
+            <span className="muted">{page.total - x.length} older expense{page.total - x.length === 1 ? "" : "s"}</span>
+            <button className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show more"}</button>
+          </div>
+        )}
       </div>
     </>
   );

@@ -1,37 +1,99 @@
 import { formatRupees } from "./money.js";
 
+/** One of the user's shares of an expense. */
+export type ShareItem = { description: string; date: Date; shareCents: number };
+
 export type Forecast = {
-  projectedCents: number; // expected total for the month, in paise (never below what's already spent)
-  paceCents: number;      // straight-line projection from the daily pace
-  blended: boolean;       // true when the 3-month average was mixed in
-  method: string;         // plain-English explanation of how projectedCents was worked out
+  projectedCents: number;         // expected total for the month, in paise (never below what's already spent)
+  fixedPaidCents: number;         // recurring bills already paid this month
+  fixedExpectedCents: number;     // recurring bills not yet paid this month, at last time's amount
+  variableSoFarCents: number;     // everything else spent so far
+  variableProjectedCents: number; // variable spending expected over the rest of the month
+  variablePerDayCents: number;    // the (possibly blended) daily pace used for the rest of the month
+  blended: boolean;               // true when the 3-month average pace was mixed in (first 7 days)
+  recurring: string[];            // normalised descriptions treated as recurring bills
+  method: string;                 // one-line explanation
 };
 
+const MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec";
 /**
- * Projects this month's spending. Daily pace = spent so far ÷ days elapsed × days in month. In the
- * first week the pace is noisy (one big bill on day 2 would project a huge month), so it is blended
- * with the average of the previous 3 months: the pace's weight grows from 1/7 on day 1 to 6/7 on day 6,
- * and from day 7 on the pace is used alone. Months with no spending still count in the average.
+ * Descriptions are compared case-insensitively, ignoring month names, years and punctuation,
+ * so "Room rent, October" and "Room rent, September 2026" count as the same bill.
  */
-export function forecastMonth({ spentCents, day, daysInMonth, previousMonthsCents }: {
-  spentCents: number; day: number; daysInMonth: number; previousMonthsCents: number[];
-}): Forecast {
-  const elapsed = Math.min(Math.max(day, 1), daysInMonth);
-  const perDay = spentCents / elapsed;
-  const paceCents = Math.round(perDay * daysInMonth);
-  const paceText = `${formatRupees(spentCents)} spent in ${elapsed} day${elapsed === 1 ? "" : "s"} is ${formatRupees(Math.round(perDay))}/day × ${daysInMonth} days = ${formatRupees(paceCents)}.`;
-  const history = previousMonthsCents.slice(-3);
-  const avg = history.length ? Math.round(history.reduce((a, b) => a + b, 0) / history.length) : 0;
+export function normaliseDescription(d: string) {
+  return d.toLowerCase()
+    .replace(new RegExp(`\\b(${MONTHS})\\b`, "g"), " ")
+    .replace(/\b(19|20)\d{2}\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
 
-  if (elapsed < 7 && history.some(v => v > 0)) {
-    const w = elapsed / 7;
-    const projectedCents = Math.max(spentCents, Math.round(w * paceCents + (1 - w) * avg));
-    const pct = Math.round(w * 100);
-    return {
-      projectedCents, paceCents, blended: true,
-      method: `Daily pace: ${paceText} Only ${elapsed} day${elapsed === 1 ? "" : "s"} in, so this is blended ${pct}% with the pace and ${100 - pct}% with your 3-month average of ${formatRupees(avg)}, giving ${formatRupees(projectedCents)}.`,
-    };
+const monthIndex = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
+const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+
+/**
+ * Projects this month's spending in two parts.
+ * Fixed: an expense is a recurring bill if its description also appears in at least 2 of the previous
+ * 3 months. Bills already paid count once; recurring bills not yet paid this month are added once, at
+ * the amount from the most recent month they appeared in. They are never multiplied by a daily rate.
+ * Variable: everything else. Spent so far + daily pace × remaining days. For the first 7 days the pace is
+ * blended with the previous 3 months' average variable daily spend (pace weight = day / 7), as before.
+ */
+export function forecastMonth({ items, today }: { items: ShareItem[]; today: Date }): Forecast {
+  const y = today.getUTCFullYear(), m = today.getUTCMonth(), cur = y * 12 + m;
+  const daysInMonth = daysIn(y, m);
+  const day = Math.min(Math.max(today.getUTCDate(), 1), daysInMonth);
+  const remaining = daysInMonth - day;
+
+  // Which months (0 = this, 1..3 = previous) each normalised description appears in.
+  const seen = new Map<string, Set<number>>();
+  for (const it of items) {
+    const back = cur - monthIndex(it.date);
+    if (back < 0 || back > 3) continue;
+    const key = normaliseDescription(it.description);
+    if (!seen.has(key)) seen.set(key, new Set());
+    seen.get(key)!.add(back);
   }
-  const projectedCents = Math.max(spentCents, paceCents);
-  return { projectedCents, paceCents, blended: false, method: `Daily pace: ${paceText}` };
+  const recurring = new Set([...seen].filter(([, months]) => [1, 2, 3].filter(b => months.has(b)).length >= 2).map(([k]) => k));
+
+  const sumWhere = (pred: (it: ShareItem, back: number, key: string) => boolean) =>
+    items.reduce((a, it) => { const back = cur - monthIndex(it.date), key = normaliseDescription(it.description); return pred(it, back, key) ? a + it.shareCents : a; }, 0);
+
+  const fixedPaidCents = sumWhere((_, back, key) => back === 0 && recurring.has(key));
+  const variableSoFarCents = sumWhere((_, back, key) => back === 0 && !recurring.has(key));
+
+  // Recurring bills with nothing paid yet this month: add the most recent month's amount once.
+  let fixedExpectedCents = 0;
+  for (const key of recurring) {
+    const months = seen.get(key)!;
+    if (months.has(0)) continue;
+    const latest = [1, 2, 3].find(b => months.has(b))!;
+    fixedExpectedCents += sumWhere((_, back, k) => back === latest && k === key);
+  }
+
+  // Variable pace, blended with history during the first week.
+  const perDay = variableSoFarCents / day;
+  const history = [1, 2, 3].map(back => {
+    const hy = Math.floor((cur - back) / 12), hm = (cur - back) % 12;
+    return sumWhere((_, b, key) => b === back && !recurring.has(key)) / daysIn(hy, hm);
+  });
+  const hasHistory = items.some(it => { const b = cur - monthIndex(it.date); return b >= 1 && b <= 3; });
+  const avgPerDay = history.reduce((a, b) => a + b, 0) / 3;
+  const blended = day < 7 && hasHistory;
+  const w = day / 7;
+  const variablePerDay = blended ? w * perDay + (1 - w) * avgPerDay : perDay;
+  const variableProjectedCents = Math.round(variablePerDay * remaining);
+
+  const fixed = fixedPaidCents + fixedExpectedCents;
+  const variable = variableSoFarCents + variableProjectedCents;
+  const projectedCents = fixed + variable;
+  const variablePerDayCents = Math.round(variablePerDay);
+
+  const pace = blended
+    ? `${formatRupees(variablePerDayCents)}/day (blended ${Math.round(w * 100)}% with this month's pace and ${100 - Math.round(w * 100)}% with your 3-month average)`
+    : `${formatRupees(variablePerDayCents)}/day`;
+  const method = `${formatRupees(fixed)} in recurring bills (${formatRupees(fixedPaidCents)} paid, ${formatRupees(fixedExpectedCents)} still due) + ` +
+    `${formatRupees(variableSoFarCents)} variable so far + ${remaining} day${remaining === 1 ? "" : "s"} at ${pace}.`;
+
+  return { projectedCents, fixedPaidCents, fixedExpectedCents, variableSoFarCents, variableProjectedCents, variablePerDayCents, blended, recurring: [...recurring], method };
 }

@@ -13,6 +13,22 @@ export const firstName = (name = "") => name.split(" ")[0] || name;
 export const shortDate = (d: string | Date) =>
   new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
+/** Splits a newest-first list into ["October 2026", rows] sections, keeping the order. */
+export function byMonth<T extends { date: string }>(rows: T[]): [string, T[]][] {
+  const out: [string, T[]][] = [];
+  for (const r of rows) {
+    const label = new Date(r.date).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+    if (out.length && out[out.length - 1][0] === label) out[out.length - 1][1].push(r);
+    else out.push([label, [r]]);
+  }
+  return out;
+}
+
+/** A month heading row inside a table. */
+export const MonthRow = ({ label, cols }: { label: string; cols: number }) => (
+  <tr className="month-row"><th colSpan={cols} scope="colgroup">{label}</th></tr>
+);
+
 /** FairSplit mark: one circle split into two halves with a gap. Uses the brand token, so it follows the theme. */
 export function LogoMark({ size = 22 }: { size?: number }) {
   return (

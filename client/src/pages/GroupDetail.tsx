@@ -1,7 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
-import { AvatarRow, Empty, ErrorText, Loading, Modal, PageHead, SkeletonRows, User, money, shortDate } from "../ui";
+import { AvatarRow, Empty, ErrorText, Loading, Modal, MonthRow, PageHead, SkeletonRows, User, byMonth, money, shortDate } from "../ui";
+
+const PAGE = 15;
 import { useToast } from "../toast";
 
 type Person = { id: string; name: string };
@@ -32,7 +34,17 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
     api(`/groups/${id}/settlements`).then(setS),
     api(`/groups/${id}/settlements/history`).then(setHistory),
   ]).catch(e => setErr(e.message));
-  const loadGroup = () => api(`/groups/${id}`).then(setG).catch(e => setErr(e.message));
+  const [more, setMore] = useState(false);
+  // Expenses are paged (newest first); balances and suggested payments come from /settlements over ALL expenses.
+  const loadGroup = (count = PAGE) => api(`/groups/${id}?take=${Math.max(PAGE, count)}`).then(setG).catch(e => setErr(e.message));
+  async function showMore() {
+    setMore(true);
+    try {
+      const next = await api(`/groups/${id}?take=${PAGE}&skip=${g.expenses.length}`);
+      setG((cur: any) => ({ ...cur, expenses: [...cur.expenses, ...next.expenses], _count: next._count }));
+    } catch (e: any) { toast(e.message, "error"); }
+    finally { setMore(false); }
+  }
 
   useEffect(() => {
     if (!id) return;
@@ -137,13 +149,13 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
       </section>
 
       <section className="section">
-        <div className="section-head"><h2>Expenses</h2><small>{g.expenses.length} total</small></div>
+        <div className="section-head"><h2>Expenses</h2><small>{g._count.expenses} total</small></div>
         <div className="panel">
           {g.expenses.length ? (
             <table className="table">
               <thead><tr><th>Date</th><th>Description</th><th className="hide-sm">Paid by</th><th className="right hide-sm">Amount</th><th className="right">Your share</th><th className="col-menu"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {g.expenses.map((e: any) => {
+                {byMonth<any>(g.expenses).flatMap(([label, rows]) => [<MonthRow key={label} label={label} cols={6} />, ...rows.map((e: any) => {
                   const mine = e.participants.find((p: any) => p.userId === me?.id)?.shareCents;
                   const paidBy = e.payer.id === me?.id ? "You" : e.payer.name;
                   return (
@@ -153,13 +165,19 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                       <td className="hide-sm text-2">{paidBy}</td>
                       <td className="num hide-sm">{money(e.amountCents)}</td>
                       <td className="num">{mine === undefined ? <span className="muted">Not in split</span> : money(mine)}</td>
-                      <td className="col-menu"><ExpenseMenu expense={e} meId={me?.id} ownerId={g.ownerId} onEdit={onEdit} onDeleted={() => { loadGroup(); loadMoney(); }} /></td>
+                      <td className="col-menu"><ExpenseMenu expense={e} meId={me?.id} ownerId={g.ownerId} onEdit={onEdit} onDeleted={() => { loadGroup(g.expenses.length); loadMoney(); }} /></td>
                     </tr>
                   );
-                })}
+                })])}
               </tbody>
             </table>
           ) : <Empty text="No expenses in this group yet." action={<button className="link" onClick={() => go("add")}>Add the first one</button>} />}
+          {g.expenses.length < g._count.expenses && (
+            <div className="table-more">
+              <span className="muted">Showing {g.expenses.length} of {g._count.expenses}</span>
+              <button className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show more"}</button>
+            </div>
+          )}
         </div>
       </section>
 
