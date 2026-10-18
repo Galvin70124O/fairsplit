@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { api } from "./api";
-import { ErrorText, Modal, money } from "./ui";
+import { ErrorText, Modal, money, useDismiss } from "./ui";
 import { useToast } from "./toast";
 
 type Props = {
@@ -21,15 +21,7 @@ export default function ExpenseMenu({ expense, meId, ownerId, onEdit, onDeleted 
   const [err, setErr] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const toast = useToast();
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), ref);
 
   const owner = ownerId ?? expense.group?.ownerId;
   if (!meId || (expense.payer.id !== meId && owner !== meId)) return null;
@@ -43,9 +35,8 @@ export default function ExpenseMenu({ expense, meId, ownerId, onEdit, onDeleted 
   }
 
   return (
-    <div className="menu" ref={ref}>
-      <button className="icon-btn ghost" aria-label={`Actions for ${expense.description}`} aria-haspopup="menu" aria-expanded={open}
-        onClick={e => { e.stopPropagation(); setOpen(!open); }}>
+    <div className="menu" ref={ref} onClick={e => e.stopPropagation()}>
+      <button className="icon-btn" aria-label={`Actions for ${expense.description}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <MoreHorizontal size={16} />
       </button>
       {open && (
@@ -54,12 +45,12 @@ export default function ExpenseMenu({ expense, meId, ownerId, onEdit, onDeleted 
           <button role="menuitem" className="danger" onClick={() => { setOpen(false); setConfirming(true); }}><Trash2 size={14} /> Delete</button>
         </div>
       )}
-      <Modal open={confirming} title="Delete expense?" onClose={() => setConfirming(false)}
+      <Modal open={confirming} title="Delete this expense?" onClose={() => setConfirming(false)}
         footer={<>
           <button className="btn" onClick={() => setConfirming(false)} data-autofocus>Cancel</button>
-          <button className="btn danger" disabled={deleting} onClick={remove}>{deleting ? "Deleting…" : "Delete"}</button>
+          <button className="btn danger" disabled={deleting} onClick={remove}>{deleting ? "Deleting…" : "Delete expense"}</button>
         </>}>
-        <p><b>{expense.description}</b> ({money(expense.amountCents)}) will be removed for everyone in the split, and balances will be recalculated.</p>
+        <p>{expense.description} ({money(expense.amountCents)}) will be removed for everyone in the split, and balances will be recalculated. This can't be undone.</p>
         <ErrorText text={err} />
       </Modal>
     </div>

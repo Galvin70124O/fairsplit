@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Home, LogOut, Moon, PiggyBank, Plus, ReceiptIndianRupee, Sun, Users } from "lucide-react";
 import { api, getToken } from "./api";
-import { Avatar, User } from "./ui";
+import { Avatar, LogoMark, User, useDismiss } from "./ui";
 import AddExpense from "./AddExpense";
 import Auth from "./pages/Auth";
+import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
 import Groups from "./pages/Groups";
 import GroupDetail from "./pages/GroupDetail";
@@ -16,10 +17,18 @@ const NAV = [
   { id: "groups", icon: Users, label: "Groups" },
   { id: "expenses", icon: ReceiptIndianRupee, label: "Expenses" },
   { id: "budgets", icon: PiggyBank, label: "Budgets" },
-  { id: "notifications", icon: Bell, label: "Notifications" },
 ];
 
-const readTheme = () => { try { return localStorage.getItem("fairsplit_theme_v2") !== "light"; } catch { return true; } };
+// Light is the default; dark is opt-in from the avatar menu.
+const THEME_KEY = "fairsplit_theme_v3";
+const readTheme = () => { try { return localStorage.getItem(THEME_KEY) === "dark"; } catch { return false; } };
+
+/** Signed-out pages live at real paths so the landing page can be linked to. */
+export type PublicPath = "/" | "/signin" | "/register";
+const currentPath = (): PublicPath => {
+  const p = window.location.pathname;
+  return p === "/signin" || p === "/register" ? p : "/";
+};
 
 export default function App() {
   const [ready, setReady] = useState(!!getToken());
@@ -28,29 +37,42 @@ export default function App() {
   const [groupId, setGroupId] = useState("");
   const [editId, setEditId] = useState("");
   const [dark, setDark] = useState(readTheme);
+  const [path, setPath] = useState<PublicPath>(currentPath);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    try { localStorage.setItem("fairsplit_theme_v2", dark ? "dark" : "light"); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(THEME_KEY, dark ? "dark" : "light"); } catch { /* storage unavailable */ }
   }, [dark]);
 
   useEffect(() => {
+    const onPop = () => setPath(currentPath());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
     if (!ready) return;
+    if (window.location.pathname !== "/") window.history.replaceState(null, "", "/");
     api("/auth/me").then(setMe).catch(() => { localStorage.removeItem("fairsplit_token"); setReady(false); });
   }, [ready]);
 
-  const go = (p: string) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const navigate = (p: PublicPath) => { window.history.pushState(null, "", p); setPath(p); window.scrollTo(0, 0); };
+  const go = (p: string) => { setPage(p); window.scrollTo(0, 0); };
   const openGroup = (id: string) => { setGroupId(id); go("group"); };
   const editExpense = (id: string) => { setEditId(id); go("edit"); };
   // Reset navigation too, so the next account doesn't land on the previous user's group.
-  const logout = () => { localStorage.removeItem("fairsplit_token"); setMe(undefined); setPage("dashboard"); setGroupId(""); setReady(false); };
+  const logout = () => { localStorage.removeItem("fairsplit_token"); setMe(undefined); setPage("dashboard"); setGroupId(""); setReady(false); navigate("/"); };
 
-  if (!ready) return <Auth done={() => setReady(true)} />;
+  if (!ready) {
+    return path === "/"
+      ? <Landing navigate={navigate} />
+      : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={() => setReady(true)} />;
+  }
 
   const active = page === "group" ? "groups" : page === "edit" ? "expenses" : page;
   const content =
     page === "dashboard" ? <Dashboard me={me} go={go} openGroup={openGroup} onEdit={editExpense} /> :
-    page === "groups" ? <Groups openGroup={openGroup} /> :
+    page === "groups" ? <Groups me={me} openGroup={openGroup} /> :
     page === "group" ? <GroupDetail id={groupId} me={me} go={go} onEdit={editExpense} /> :
     page === "expenses" ? <Expenses me={me} go={go} onEdit={editExpense} /> :
     page === "add" ? <AddExpense go={go} groupId={groupId} select={setGroupId} /> :
@@ -59,46 +81,54 @@ export default function App() {
     <Notifications />;
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand"><span className="logo-mark">F</span>FairSplit</div>
-        <button className="btn primary add-side" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
-        <nav>
-          {NAV.map(({ id, icon: Icon, label }) => (
-            <button key={id} className={active === id ? "nav active" : "nav"} onClick={() => go(id)}>
-              <Icon size={19} />{label}
-            </button>
-          ))}
-        </nav>
-        <div className="side-foot">
-          {me && <div className="me"><Avatar name={me.name} /><span><b>{me.name}</b><small>{me.email}</small></span></div>}
-          <div className="side-actions">
-            <button className="icon-btn" onClick={() => setDark(!dark)} aria-label="Toggle dark mode">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
-            <button className="icon-btn" onClick={logout} aria-label="Sign out"><LogOut size={18} /></button>
+    <>
+      <header className="header">
+        <div className="header-inner">
+          <button className="logo link-reset" onClick={() => go("dashboard")} aria-label="FairSplit overview"><LogoMark /><span>FairSplit</span></button>
+          <nav className="main-nav" aria-label="Main">
+            {NAV.map(n => (
+              <button key={n.id} className={active === n.id ? "active" : ""} aria-current={active === n.id ? "page" : undefined} onClick={() => go(n.id)}>{n.label}</button>
+            ))}
+          </nav>
+          <div className="header-actions">
+            <button className="btn primary sm" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
+            <button className={`icon-btn${page === "notifications" ? " on" : ""}`} onClick={() => go("notifications")} aria-label="Notifications"><Bell size={18} /></button>
+            <UserMenu me={me} dark={dark} toggleTheme={() => setDark(!dark)} logout={logout} />
           </div>
-        </div>
-      </aside>
-
-      <header className="topbar">
-        <div className="brand"><span className="logo-mark">F</span>FairSplit</div>
-        <div className="side-actions">
-          <button className={page === "notifications" ? "icon-btn on" : "icon-btn"} onClick={() => go("notifications")} aria-label="Notifications"><Bell size={18} /></button>
-          <button className="icon-btn" onClick={() => setDark(!dark)} aria-label="Toggle dark mode">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
-          <button className="icon-btn" onClick={logout} aria-label="Sign out"><LogOut size={18} /></button>
         </div>
       </header>
 
-      <main className="content" key={page}>{content}</main>
+      <main className="content">{content}</main>
 
-      <nav className="bottom-nav" aria-label="Main">
-        {NAV.slice(0, 2).map(({ id, icon: Icon, label }) => (
-          <button key={id} className={active === id ? "active" : ""} onClick={() => go(id)}><Icon size={21} /><span>{label}</span></button>
-        ))}
-        <button className="fab" onClick={() => go("add")} aria-label="Add expense"><Plus size={26} /></button>
-        {NAV.slice(2, 4).map(({ id, icon: Icon, label }) => (
-          <button key={id} className={active === id ? "active" : ""} onClick={() => go(id)}><Icon size={21} /><span>{label}</span></button>
+      <nav className="tabbar" aria-label="Main">
+        {NAV.map(({ id, icon: Icon, label }) => (
+          <button key={id} className={active === id ? "active" : ""} aria-current={active === id ? "page" : undefined} onClick={() => go(id)}>
+            <Icon size={20} /><span>{label}</span>
+          </button>
         ))}
       </nav>
+    </>
+  );
+}
+
+function UserMenu({ me, dark, toggleTheme, logout }: { me?: User; dark: boolean; toggleTheme: () => void; logout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), ref);
+  return (
+    <div className="menu" ref={ref}>
+      <button className="avatar-btn" aria-label="Account menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Avatar name={me?.name ?? "?"} size={32} />
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu">
+          {me && <div className="menu-meta"><b>{me.name}</b><small>{me.email}</small></div>}
+          <button role="menuitem" onClick={() => { toggleTheme(); setOpen(false); }}>
+            {dark ? <Sun size={16} /> : <Moon size={16} />} {dark ? "Light theme" : "Dark theme"}
+          </button>
+          <button role="menuitem" onClick={logout}><LogOut size={16} /> Sign out</button>
+        </div>
+      )}
     </div>
   );
 }

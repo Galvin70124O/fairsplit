@@ -1,8 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
-import { ArrowRight, Banknote, Check, Clock, Copy, Plus, Receipt, Smartphone, Users, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
-import { Avatar, AvatarStack, CatBubble, Empty, ErrorText, Loading, Modal, PageHead, SkeletonRows, User, money, shortDate } from "../ui";
+import { AvatarRow, Empty, ErrorText, Loading, Modal, PageHead, SkeletonRows, User, money, shortDate } from "../ui";
 import { useToast } from "../toast";
 
 type Person = { id: string; name: string };
@@ -14,26 +14,25 @@ type Transfer = { from: string; to: string; amountCents: number };
 
 const STATUS: Record<Payment["status"], { label: string; tone: string }> = {
   PENDING: { label: "Pending", tone: "warn" },
-  CONFIRMED: { label: "Confirmed", tone: "good" },
-  REJECTED: { label: "Rejected", tone: "bad" },
+  CONFIRMED: { label: "Confirmed", tone: "pos" },
+  REJECTED: { label: "Rejected", tone: "neg" },
 };
+const methodText = (p: Payment) => (p.method === "CASH" ? "Cash" : p.reference ? `UPI · ${p.reference}` : "UPI");
 
 export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
   const [g, setG] = useState<any>();
   const [s, setS] = useState<{ balances: Record<string, number>; transfers: Transfer[]; pending: Payment[] }>();
   const [history, setHistory] = useState<Payment[]>();
-  const toast = useToast();
   const [err, setErr] = useState("");
-  const [actionErr, setActionErr] = useState("");
   const [busy, setBusy] = useState("");
   const [copied, setCopied] = useState(false);
   const [paying, setPaying] = useState<Transfer>();
+  const toast = useToast();
 
   const loadMoney = () => Promise.all([
     api(`/groups/${id}/settlements`).then(setS),
     api(`/groups/${id}/settlements/history`).then(setHistory),
   ]).catch(e => setErr(e.message));
-
   const loadGroup = () => api(`/groups/${id}`).then(setG).catch(e => setErr(e.message));
 
   useEffect(() => {
@@ -44,21 +43,20 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
     loadMoney();
   }, [id]);
 
-  if (!id) return <Empty icon={<Users size={20} />} title="No group selected" action={<button className="btn" onClick={() => go("groups")}>Back to groups</button>} />;
+  if (!id) return <Empty text="No group selected." action={<button className="link" onClick={() => go("groups")}>Back to groups</button>} />;
   if (err) return <ErrorText text={err} />;
-  if (!g) return <Loading text="Loading group…" />;
+  if (!g) return <Loading text="Loading group" />;
 
-  const nameOf = (uid: string) => g.members.find((m: any) => m.userId === uid)?.user.name ?? "Someone";
+  const nameOf = (uid: string) => (uid === me?.id ? "You" : g.members.find((m: any) => m.userId === uid)?.user.name ?? "Someone");
   const balances = s?.balances ?? {};
   const transfers = s?.transfers ?? [];
   const pending = s?.pending ?? [];
-  const total = g.expenses.reduce((a: number, e: any) => a + e.amountCents, 0);
+  const names: string[] = g.members.map((m: any) => m.user.name);
 
   async function act(key: string, path: string, done: string, method = "POST") {
     setBusy(key);
-    setActionErr("");
     try { await api(path, { method }); toast(done); await loadMoney(); }
-    catch (e: any) { setActionErr(e.message); toast(e.message, "error"); }
+    catch (e: any) { toast(e.message, "error"); }
     finally { setBusy(""); }
   }
 
@@ -68,154 +66,142 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
 
   return (
     <>
-      <button className="link back" onClick={() => go("groups")}>← All groups</button>
-      <PageHead title={g.name}
-        sub={<span className="sub-row"><AvatarStack names={g.members.map((m: any) => m.user.name)} /> {g.members.length} members · {money(total)} spent together</span>}>
-        <button className="btn primary" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
+      <nav className="breadcrumb" aria-label="Breadcrumb"><button onClick={() => go("groups")}>Groups</button><span>/</span><span>{g.name}</span></nav>
+      <PageHead title={g.name} sub={
+        <span className="group-meta">
+          <span className="members-cell"><AvatarRow names={names} /><span>{names.join(", ")}</span></span>
+          <span className="sep" />
+          <span>Invite code <code>{g.inviteCode}</code> <button className="link" onClick={copy}>{copied ? "Copied" : "Copy"}</button></span>
+        </span>
+      }>
+        <button className="btn primary" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
       </PageHead>
 
-      <div className="grid">
-        <section className="card">
-          <div className="card-head"><h2>Settle up</h2><small>Fewest payments</small></div>
-          {!s ? <SkeletonRows rows={2} /> : transfers.length ? (
-            <ul className="transfers">
-              {transfers.map(t => {
-                const mineOut = t.from === me?.id, mineIn = t.to === me?.id;
+      <section className="section">
+        <div className="section-head"><h2>Suggested payments</h2><small>Fewest payments to settle the group</small></div>
+        <div className="panel">
+          {!s ? <SkeletonRows rows={2} cols={3} /> : transfers.length ? (
+            <ul className="rows">
+              {transfers.map(t => (
+                <li key={`${t.from}-${t.to}`}>
+                  <span className="grow">{nameOf(t.from)} {t.from === me?.id ? "pay" : "pays"} {t.to === me?.id ? "you" : nameOf(t.to)}</span>
+                  <span className={`num${t.from === me?.id ? " neg" : t.to === me?.id ? " pos" : ""}`}>{money(t.amountCents)}</span>
+                  {t.from === me?.id && <button className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>}
+                </li>
+              ))}
+            </ul>
+          ) : <Empty text="Everyone is settled up." />}
+        </div>
+      </section>
+
+      {pending.length > 0 && (
+        <section className="section">
+          <div className="section-head"><h2>Awaiting confirmation</h2><small>Balances update once the receiver confirms</small></div>
+          <div className="panel">
+            <ul className="rows">
+              {pending.map(p => {
+                const toMe = p.receiverId === me?.id, fromMe = p.payerId === me?.id;
                 return (
-                  <li key={`${t.from}-${t.to}`} className={mineOut ? "you-pay" : mineIn ? "you-get" : ""}>
-                    <Avatar name={nameOf(t.from)} />
-                    <span className="t-text">
-                      <b>{mineOut ? "You" : nameOf(t.from)}</b> <ArrowRight size={14} /> <b>{mineIn ? "you" : nameOf(t.to)}</b>
+                  <li key={p.id}>
+                    <span className="grow">
+                      <b>{nameOf(p.payerId)} paid {toMe ? "you" : nameOf(p.receiverId)}</b>
+                      <small>{methodText(p)} · {shortDate(p.createdAt)}</small>
                     </span>
-                    <strong className="num">{money(t.amountCents)}</strong>
-                    {mineOut && <button className="btn sm primary" onClick={() => setPaying(t)}>Mark as paid</button>}
+                    <span className="num">{money(p.amountCents)}</span>
+                    {toMe && <>
+                      <button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)}>Reject</button>
+                      <button className="btn sm primary" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`)}>Confirm</button>
+                    </>}
+                    {fromMe && <button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>Cancel</button>}
                   </li>
                 );
               })}
             </ul>
-          ) : <Empty icon={<Check size={20} />} title="All settled up" text="Nobody in this group owes anything." />}
-
-          {pending.length > 0 && (
-            <div className="pending">
-              <h3><Clock size={14} /> Awaiting confirmation</h3>
-              <ul className="list">
-                {pending.map(p => {
-                  const toMe = p.receiverId === me?.id, fromMe = p.payerId === me?.id;
-                  return (
-                    <li key={p.id} className="item pending-item">
-                      <Avatar name={p.payer.name} size={28} />
-                      <div className="item-main">
-                        <b>{fromMe ? "You" : p.payer.name} paid {toMe ? "you" : p.receiver.name} <span className="num">{money(p.amountCents)}</span></b>
-                        <small>{methodText(p)} · {shortDate(p.createdAt)}{fromMe ? ` · waiting for ${p.receiver.name}` : ""}</small>
-                      </div>
-                      {toMe && (
-                        <div className="row-actions">
-                          <button className="btn sm" disabled={!!busy} onClick={() => act(p.id + "r", `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)} aria-label="Reject payment">
-                            <X size={14} /> Reject
-                          </button>
-                          <button className="btn sm primary" disabled={!!busy} onClick={() => act(p.id + "c", `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`)}>
-                            <Check size={14} /> {busy === p.id + "c" ? "Confirming…" : "Confirm"}
-                          </button>
-                        </div>
-                      )}
-                      {fromMe && (
-                        <button className="btn sm" disabled={!!busy} onClick={() => act(p.id + "d", `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>
-                          {busy === p.id + "d" ? "Cancelling…" : "Cancel"}
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-          <ErrorText text={actionErr} />
-        </section>
-
-        <section className="card">
-          <div className="card-head"><h2>Members</h2>
-            <button className="chip-btn" onClick={copy} title="Copy invite code"><Copy size={14} /> {copied ? "Copied" : g.inviteCode}</button>
           </div>
-          <ul className="list">
-            {g.members.map((m: any) => {
-              const b = balances[m.userId] ?? 0;
-              return (
-                <li key={m.id} className="item">
-                  <Avatar name={m.user.name} />
-                  <div className="item-main">
-                    <b>{m.user.name}{m.userId === me?.id ? " (you)" : ""}</b>
-                    <small>{m.role === "OWNER" ? "Owner" : "Member"}</small>
-                  </div>
-                  <span className={`pill ${b > 0 ? "good" : b < 0 ? "bad" : ""}`}>
-                    {b > 0 ? `gets ${money(b)}` : b < 0 ? `owes ${money(-b)}` : "settled"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="hint">Share the invite code so friends can join from their own account.</p>
         </section>
-      </div>
+      )}
 
-      <section className="card">
-        <div className="card-head"><h2>Expenses</h2><small>{g.expenses.length} total</small></div>
-        {g.expenses.length ? (
-          <ul className="list">
-            {g.expenses.map((e: any) => {
-              const myShare = e.participants.find((p: any) => p.userId === me?.id)?.shareCents ?? 0;
-              const iPaid = e.payer.id === me?.id;
-              const delta = iPaid ? e.amountCents - myShare : -myShare;
-              return (
-                <li key={e.id} className="item">
-                  <CatBubble name={e.category.name} />
-                  <div className="item-main">
-                    <b>{e.description}</b>
-                    <small>{iPaid ? "You" : e.payer.name} paid {money(e.amountCents)} · {shortDate(e.date)}</small>
-                  </div>
-                  <div className="item-amt">
-                    <small>{delta > 0 ? "you lent" : delta < 0 ? "you borrowed" : "not involved"}</small>
-                    <b className={`num ${delta > 0 ? "pos" : delta < 0 ? "neg" : ""}`}>{delta ? money(Math.abs(delta)) : "—"}</b>
-                  </div>
-                  <ExpenseMenu expense={e} meId={me?.id} ownerId={g.ownerId} onEdit={onEdit} onDeleted={() => { loadGroup(); loadMoney(); }} />
-                </li>
-              );
-            })}
-          </ul>
-        ) : <Empty icon={<Receipt size={20} />} title="No expenses yet" text="Add the first one and FairSplit works out who owes whom."
-            action={<button className="btn primary" onClick={() => go("add")}><Plus size={16} /> Add expense</button>} />}
+      <section className="section">
+        <div className="section-head"><h2>Balances</h2></div>
+        <div className="panel">
+          <table className="table">
+            <thead><tr><th>Member</th><th className="hide-sm">Role</th><th className="right">Balance</th></tr></thead>
+            <tbody>
+              {g.members.map((m: any) => (
+                <tr key={m.id}>
+                  <td><span className="cell-main">{m.user.name}{m.userId === me?.id ? " (you)" : ""}</span><span className="cell-sub">{m.role === "OWNER" ? "Owner" : "Member"}</span></td>
+                  <td className="hide-sm text-2">{m.role === "OWNER" ? "Owner" : "Member"}</td>
+                  <td className="num">{s ? <MemberBalance cents={balances[m.userId] ?? 0} /> : <span className="muted">…</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
-      <section className="card">
-        <div className="card-head"><h2>Payments</h2>{history && <small>{history.length} recorded</small>}</div>
-        {!history ? <SkeletonRows rows={2} /> : history.length ? (
-          <ul className="list">
-            {history.map(p => (
-              <li key={p.id} className="item">
-                <span className="cat-bubble">{p.method === "CASH" ? <Banknote size={18} /> : <Smartphone size={18} />}</span>
-                <div className="item-main">
-                  <b>{p.payerId === me?.id ? "You" : p.payer.name} → {p.receiverId === me?.id ? "you" : p.receiver.name}</b>
-                  <small>{methodText(p)} · {shortDate(p.createdAt)}</small>
-                </div>
-                <div className="item-amt">
-                  <b className="num">{money(p.amountCents)}</b>
-                  <span className={`pill ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : <Empty icon={<Banknote size={20} />} title="No payments yet" text="When someone settles up, it shows here." />}
+      <section className="section">
+        <div className="section-head"><h2>Expenses</h2><small>{g.expenses.length} total</small></div>
+        <div className="panel">
+          {g.expenses.length ? (
+            <table className="table">
+              <thead><tr><th>Date</th><th>Description</th><th className="hide-sm">Paid by</th><th className="right hide-sm">Amount</th><th className="right">Your share</th><th className="col-menu"><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                {g.expenses.map((e: any) => {
+                  const mine = e.participants.find((p: any) => p.userId === me?.id)?.shareCents;
+                  const paidBy = e.payer.id === me?.id ? "You" : e.payer.name;
+                  return (
+                    <tr key={e.id}>
+                      <td className="col-date">{shortDate(e.date)}</td>
+                      <td><span className="cell-main">{e.description}</span><span className="cell-sub">{paidBy} paid {money(e.amountCents)}</span></td>
+                      <td className="hide-sm text-2">{paidBy}</td>
+                      <td className="num hide-sm">{money(e.amountCents)}</td>
+                      <td className="num">{mine === undefined ? <span className="muted">Not in split</span> : money(mine)}</td>
+                      <td className="col-menu"><ExpenseMenu expense={e} meId={me?.id} ownerId={g.ownerId} onEdit={onEdit} onDeleted={() => { loadGroup(); loadMoney(); }} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : <Empty text="No expenses in this group yet." action={<button className="link" onClick={() => go("add")}>Add the first one</button>} />}
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head"><h2>Payment history</h2></div>
+        <div className="panel">
+          {!history ? <SkeletonRows rows={2} cols={4} /> : history.length ? (
+            <table className="table">
+              <thead><tr><th>Date</th><th>Payment</th><th className="hide-sm">Method</th><th className="right">Amount</th><th className="right">Status</th></tr></thead>
+              <tbody>
+                {history.map(p => (
+                  <tr key={p.id}>
+                    <td className="col-date">{shortDate(p.createdAt)}</td>
+                    <td><span className="cell-main">{nameOf(p.payerId)} → {p.receiverId === me?.id ? "you" : nameOf(p.receiverId)}</span><span className="cell-sub">{methodText(p)}</span></td>
+                    <td className="hide-sm text-2">{methodText(p)}</td>
+                    <td className="num">{money(p.amountCents)}</td>
+                    <td className="right"><span className={`badge ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <Empty text="No payments recorded yet." />}
+        </div>
       </section>
 
       {paying && (
         <PayModal transfer={paying} receiverName={nameOf(paying.to)} groupId={id}
-          onClose={() => setPaying(undefined)} onPaid={() => { toast(`Marked ${nameOf(paying.to)} as paid. Waiting for them to confirm.`); setPaying(undefined); loadMoney(); }} />
+          onClose={() => setPaying(undefined)} onPaid={() => { toast(`Marked as paid. Waiting for ${nameOf(paying.to)} to confirm.`); setPaying(undefined); loadMoney(); }} />
       )}
     </>
   );
 }
 
-const methodText = (p: Payment) =>
-  p.method === "CASH" ? "Cash" : p.reference ? `UPI · ref ${p.reference}` : "UPI";
+/** Balance for a member row: "Gets back" / "Owes" read better than "Owed" from a third-person view. */
+function MemberBalance({ cents }: { cents: number }) {
+  if (cents > 0) return <span className="num pos">Gets back {money(cents)}</span>;
+  if (cents < 0) return <span className="num neg">Owes {money(-cents)}</span>;
+  return <span className="muted">Settled</span>;
+}
 
 function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
   transfer: Transfer; receiverName: string; groupId: string; onClose: () => void; onPaid: () => void;
@@ -226,6 +212,7 @@ function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const valid = Number(amount) > 0;
+  const left = transfer.amountCents - Math.round(Number(amount) * 100);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -242,31 +229,29 @@ function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
   }
 
   return (
-    <Modal open title={`Pay ${receiverName}`} onClose={onClose}
+    <Modal open title={`Record a payment to ${receiverName}`} onClose={onClose}
       footer={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button type="submit" form="pay-form" className="btn primary" disabled={!valid || saving}>{saving ? "Saving…" : "Mark as paid"}</button>
       </>}>
       <form id="pay-form" className="modal-form" onSubmit={submit}>
-        <label>Amount (₹)
+        <label className="field">Amount (₹)
           <input type="number" min="0.01" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} />
+          {valid && left > 0 && <span className="hint">Partial payment. {money(left)} will still be owed.</span>}
         </label>
-        {Math.round(Number(amount) * 100) < transfer.amountCents && valid && (
-          <small>Partial payment: {money(transfer.amountCents - Math.round(Number(amount) * 100))} will still be owed.</small>
-        )}
         <div className="field">
           <span>Method</span>
-          <div className="segmented" role="radiogroup" aria-label="Payment method">
+          <div className="segmented" role="radiogroup" aria-label="Payment method" style={{ justifySelf: "start" }}>
             {(["UPI", "CASH"] as const).map(m => (
               <button type="button" key={m} role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>
-                {m === "UPI" ? <><Smartphone size={14} /> UPI</> : <><Banknote size={14} /> Cash</>}
+                {m === "UPI" ? "UPI" : "Cash"}
               </button>
             ))}
           </div>
         </div>
         {method === "UPI" && (
-          <label><span>UPI reference <span className="muted">(optional)</span></span>
-            <input value={reference} maxLength={64} placeholder="e.g. 4281 0093 1182" onChange={e => setReference(e.target.value)} />
+          <label className="field">UPI reference (optional)
+            <input value={reference} maxLength={64} placeholder="4281 0093 1182" onChange={e => setReference(e.target.value)} />
           </label>
         )}
         <p className="hint">{receiverName} will be asked to confirm. Balances update once they do.</p>

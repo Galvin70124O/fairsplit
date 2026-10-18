@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
-import { Avatar, CatIcon, Loading, PageHead } from "./ui";
+import { ErrorText, Loading, PageHead } from "./ui";
 import { useToast } from "./toast";
 import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
@@ -12,11 +12,12 @@ const money = (p = 0) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(p / 100);
 
 const MODE_HINT: Record<SplitMethod, string> = {
-  EQUAL: "Everyone ticked pays the same.",
-  EXACT: "Enter each person's amount in ₹. Must add up to the expense.",
-  PERCENTAGE: "Enter a percentage for each person. Must add up to 100%.",
-  SHARES: "Enter weights, e.g. 2 for someone who had a double portion.",
+  EQUAL: "Everyone selected pays the same amount.",
+  EXACT: "Enter each person's amount in rupees. The amounts must add up to the total.",
+  PERCENTAGE: "Enter a percentage for each person. The percentages must add up to 100.",
+  SHARES: "Enter a weight for each person, for example 2 for someone who had a double portion.",
 };
+const MODE_LABEL: Record<SplitMethod, string> = { EQUAL: "Equal", EXACT: "Exact amounts", PERCENTAGE: "Percentages", SHARES: "Shares" };
 
 export default function AddExpense({ go, groupId, select, expenseId }: Props) {
   const [cats, setCats] = useState<any[]>([]);
@@ -164,131 +165,122 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
 
   if (!loaded) return err ? <p className="error">{err}</p> : <Loading text="Loading expense…" />;
 
+  const nameFor = (m: Person) => `${m.name}${m.id === me?.id ? " (you)" : ""}`;
+  const status = loadingMembers ? "Loading group members…" : !totalPaise ? "Enter an amount to see each share." : preview.error ?? preview.summary;
+
   return (
     <>
-      <PageHead title={expenseId ? "Edit expense" : "Add expense"} sub={expenseId ? "Changes update everyone's balances." : "Split it now, settle up later."} />
-      <section className="card form">
-        <form onSubmit={submit}>
-          <label className="full">
-            Description
-            <input required value={f.description} onChange={e => setF({ ...f, description: e.target.value })} />
-          </label>
-          <label>
-            Amount (₹)
-            <input required type="number" min="0.01" step="0.01" value={f.amount}
-              onChange={e => setF({ ...f, amount: e.target.value })} />
-          </label>
-          <label>
-            Date
-            <input type="date" required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
-          </label>
-          <div className="full field">
-            <span className="field-label">Category</span>
-            <div className="cat-chips" role="radiogroup" aria-label="Category">
-              {cats.map(c => (
-                <button type="button" role="radio" aria-checked={f.categoryId === c.id} key={c.id}
-                  className={f.categoryId === c.id ? "cat-chip on" : "cat-chip"}
-                  onClick={() => setF({ ...f, categoryId: c.id })}>
-                  <CatIcon name={c.name} size={15} />{c.name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <label className={isGroup ? undefined : "full"}>
-            Group
-            <select value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })}>
-              <option value="">Personal expense</option>
-              {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
-          </label>
-          {isGroup && (
-            <label>
-              Paid by
-              <select value={f.payerId} onChange={e => setF({ ...f, payerId: e.target.value })}>
-                {members.map(m => (
-                  <option key={m.id} value={m.id}>{m.name}{m.id === me?.id ? " (you)" : ""}</option>
-                ))}
+      <PageHead title={expenseId ? "Edit expense" : "Add expense"} sub={expenseId ? "Saving updates everyone's balances in this group." : "Record a bill and choose how to split it."} />
+      <form className="form-layout" onSubmit={submit}>
+        <div className="panel">
+          <div className="form-body">
+            <label className="field full">Description
+              <input required maxLength={160} placeholder="Groceries from D-Mart" value={f.description} onChange={e => setF({ ...f, description: e.target.value })} />
+            </label>
+            <label className="field">Amount (₹)
+              <input required type="number" min="0.01" step="0.01" inputMode="decimal" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} />
+            </label>
+            <label className="field">Date
+              <input type="date" required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
+            </label>
+            <label className="field">Category
+              <select value={f.categoryId} onChange={e => setF({ ...f, categoryId: e.target.value })}>
+                {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>
-          )}
+            <label className="field">Group
+              <select value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })}>
+                <option value="">Personal (just me)</option>
+                {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+            {isGroup && (
+              <label className="field">Paid by
+                <select value={f.payerId} onChange={e => setF({ ...f, payerId: e.target.value })}>
+                  {members.map(m => <option key={m.id} value={m.id}>{nameFor(m)}</option>)}
+                </select>
+              </label>
+            )}
 
-          {isGroup && (
-            <div className="full participants">
-              <div className="split-head">
-                <b>Split between</b>
-                <div className="segmented" role="tablist">
-                  {(["EQUAL", "EXACT", "PERCENTAGE", "SHARES"] as SplitMethod[]).map(m => (
-                    <button type="button" key={m} className={f.splitMethod === m ? "on" : ""} onClick={() => setMode(m)}>
-                      {m === "EQUAL" ? "Equal" : m === "EXACT" ? "₹ Exact" : m === "PERCENTAGE" ? "%" : "Shares"}
-                    </button>
-                  ))}
+            {isGroup && (
+              <div className="form-split full">
+                <div className="split-head">
+                  <h3>Split</h3>
+                  <div className="segmented" role="radiogroup" aria-label="Split type">
+                    {(["EQUAL", "EXACT", "PERCENTAGE", "SHARES"] as SplitMethod[]).map(m => (
+                      <button type="button" key={m} role="radio" aria-checked={f.splitMethod === m} className={f.splitMethod === m ? "on" : ""} onClick={() => setMode(m)}>
+                        {MODE_LABEL[m]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="hint">{MODE_HINT[f.splitMethod]}</p>
+                <div className="people">
+                  {members.map(m => {
+                    const on = !!included[m.id];
+                    return (
+                      <div key={m.id} className={`person${f.splitMethod === "EQUAL" ? " equal" : ""}${on ? "" : " off"}`}>
+                        <label>
+                          <input type="checkbox" checked={on} onChange={e => setIncluded({ ...included, [m.id]: e.target.checked })} />
+                          <span>{nameFor(m)}{m.id === f.payerId && <span className="badge paid-tag">Paid</span>}</span>
+                        </label>
+                        {f.splitMethod !== "EQUAL" && (
+                          <input type="number" min="0" step={f.splitMethod === "SHARES" ? "any" : "0.01"} inputMode="decimal"
+                            disabled={!on} aria-label={`${m.name} ${f.splitMethod === "PERCENTAGE" ? "percentage" : f.splitMethod === "EXACT" ? "amount" : "shares"}`}
+                            placeholder={f.splitMethod === "PERCENTAGE" ? "%" : f.splitMethod === "EXACT" ? "0.00" : "1"}
+                            value={on ? values[m.id] ?? "" : ""} onChange={e => setValues({ ...values, [m.id]: e.target.value })} />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="split-head">
+                  <span className={`split-status ${preview.error && totalPaise && !loadingMembers ? "error" : "ok"}`}>{status}</span>
+                  {f.splitMethod !== "EQUAL" && chosen.length > 0 && totalPaise > 0 && (
+                    <button type="button" className="link" onClick={splitEvenly}>Split evenly</button>
+                  )}
                 </div>
               </div>
-              <small>{MODE_HINT[f.splitMethod]}</small>
+            )}
 
-              {members.map(m => {
-                const on = !!included[m.id];
-                return (
-                  <div key={m.id} className={`participant split-row${f.splitMethod === "EQUAL" ? " equal" : ""}${on ? "" : " off"}`}>
-                    <label className="who">
-                      <input type="checkbox" checked={on}
-                        onChange={e => setIncluded({ ...included, [m.id]: e.target.checked })} />
-                      <Avatar name={m.name} size={30} />
-                      <span>
-                        {m.name}{m.id === me?.id ? " (you)" : ""}
-                        {m.id === f.payerId && <em className="paid">paid</em>}
-                      </span>
-                    </label>
-                    {f.splitMethod !== "EQUAL" && (
-                      <input type="number" min="0" step={f.splitMethod === "SHARES" ? "any" : "0.01"}
-                        disabled={!on} aria-label={`${m.name} value`}
-                        placeholder={f.splitMethod === "PERCENTAGE" ? "%" : f.splitMethod === "EXACT" ? "₹" : "1"}
-                        value={on ? values[m.id] ?? "" : ""}
-                        onChange={e => setValues({ ...values, [m.id]: e.target.value })} />
-                    )}
-                    <b className="share">{on ? money(shareOf(m.id)) : "—"}</b>
-                  </div>
-                );
-              })}
+            <label className="field full"><span>Notes <span className="hint">(optional)</span></span>
+              <textarea value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
+            </label>
+          </div>
+        </div>
 
-              <div className="split-foot">
-                <span className={preview.error && totalPaise && !loadingMembers ? "error" : "ok"}>
-                  {loadingMembers
-                    ? "Loading group members…"
-                    : !totalPaise
-                      ? "Enter an amount to see each share."
-                      : preview.error ?? `✓ ${preview.summary}`}
-                </span>
-                {f.splitMethod !== "EQUAL" && chosen.length > 0 && totalPaise > 0 && (
-                  <button type="button" className="link" onClick={splitEvenly}>Split evenly</button>
-                )}
+        <aside className="panel summary-panel" aria-label="Summary">
+          <h2>Summary</h2>
+          <dl>
+            {(isGroup ? chosen : me ? [me] : []).map(m => (
+              <div key={m.id} style={{ display: "contents" }}>
+                <dt>{nameFor(m)}</dt>
+                <dd>{totalPaise && !preview.error ? money(isGroup ? shareOf(m.id) : totalPaise) : "—"}</dd>
               </div>
-              {totalPaise > 0 && !preview.error && chosen.some(m => m.id !== f.payerId) && (
-                <small>
-                  {payerName} gets back {money(totalPaise - shareOf(f.payerId))} from the others
-                  {payerShares ? "." : ` (${payerName} isn't ticked, so they're covering the others in full).`}
-                </small>
-              )}
-            </div>
+            ))}
+            <dt className="total">Total</dt><dd className="total">{money(totalPaise)}</dd>
+          </dl>
+          {isGroup && totalPaise > 0 && !preview.error && chosen.some(m => m.id !== f.payerId) && (
+            <p className="note">
+              {payerName} gets back {money(totalPaise - shareOf(f.payerId))} from the others
+              {payerShares ? "." : `. ${payerName} isn't included in the split, so they cover the others in full.`}
+            </p>
           )}
-
-          <label className="full">
-            Notes
-            <textarea value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
-          </label>
-          {err && <p className="error">{err}</p>}
-          <button className="btn primary block full" disabled={saving || !!blocker} title={blocker ?? ""}>
-            {saving ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
-          </button>
-        </form>
-        {afford && myShare > 0 && !expenseId && (
-          <p className="hint budget-hint">
-            Your share ({money(myShare)}) uses{" "}
-            <b>{afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than 100%"}</b>{" "}
-            of your remaining budget. Left after this: <b>{money(afford.remainingCents - myShare)}</b>.
-          </p>
-        )}
-      </section>
+          {afford && myShare > 0 && !expenseId && (
+            <p className="note">
+              Your share is {afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than all"} of your remaining
+              budget this month. {money(afford.remainingCents - myShare)} left after this.
+            </p>
+          )}
+          <div className="actions">
+            <ErrorText text={err} />
+            <button className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""}>
+              {saving ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
+            </button>
+            <button type="button" className="btn block" onClick={() => go(expenseId ? "expenses" : "dashboard")}>Cancel</button>
+          </div>
+        </aside>
+      </form>
     </>
   );
 }

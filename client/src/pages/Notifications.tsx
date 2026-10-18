@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { Banknote, Bell, BellOff, ScanLine, TriangleAlert } from "lucide-react";
 import { api } from "../api";
 import { Empty, ErrorText, PageHead, SkeletonRows, shortDate } from "../ui";
+
+const KIND: Record<string, string> = {
+  BUDGET_WARNING: "Budget",
+  SETTLEMENT_REMINDER: "Payment",
+  PAYMENT_REMINDER: "Reminder",
+  RECURRING_EXPENSE: "Recurring",
+};
 
 export default function Notifications() {
   const [n, setN] = useState<any[]>();
@@ -9,26 +15,24 @@ export default function Notifications() {
   useEffect(() => { api("/notifications").then(setN).catch(e => setErr(e.message)); }, []);
   return (
     <>
-      <PageHead title="Notifications" sub="Budget warnings and group updates." />
+      <PageHead title="Notifications" sub="Budget warnings and payment updates from your groups." />
       <ErrorText text={err} />
-      <section className="card">
-        {!n ? <SkeletonRows rows={3} /> : n.length ? (
-          <ul className="list">
-            {n.map(x => (
-              <li key={x.id} className="item">
-                <span className="cat-bubble" style={{ ["--c" as any]: x.type === "SETTLEMENT_REMINDER" ? "var(--accent)" : "var(--warn)" }}>
-                  {x.type === "BUDGET_WARNING" ? <TriangleAlert size={18} /> : x.type === "SETTLEMENT_REMINDER" ? <Banknote size={18} /> : <Bell size={18} />}
-                </span>
-                <div className="item-main wrap"><b>{x.message}</b><small>{shortDate(x.createdAt)}</small></div>
-              </li>
-            ))}
-          </ul>
-        ) : <Empty icon={<BellOff size={20} />} title="You're all caught up" text="Budget warnings and payment updates show up here." />}
-      </section>
-      <section className="card soft">
-        <h2><ScanLine size={16} /> Receipt scanning</h2>
-        <p className="muted">Coming soon: photograph a bill and FairSplit fills in the expense.</p>
-      </section>
+      <div className="panel">
+        {!n ? <SkeletonRows rows={3} cols={3} /> : n.length ? (
+          <table className="table">
+            <thead><tr><th>Date</th><th className="hide-sm">Type</th><th>Message</th></tr></thead>
+            <tbody>
+              {n.map(x => (
+                <tr key={x.id}>
+                  <td className="col-date">{shortDate(x.createdAt)}</td>
+                  <td className="hide-sm"><span className={`badge${x.type === "BUDGET_WARNING" ? " warn" : ""}`}>{KIND[x.type] ?? "Update"}</span></td>
+                  <td className="wrap-cell">{x.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <Empty text="No notifications. Budget warnings and payment updates will appear here." />}
+      </div>
     </>
   );
 }

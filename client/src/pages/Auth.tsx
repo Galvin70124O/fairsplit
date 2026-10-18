@@ -1,10 +1,10 @@
 import { FormEvent, useState } from "react";
-import { ArrowRight, ShieldCheck, Zap, Users } from "lucide-react";
 import { api } from "../api";
-import { ErrorText } from "../ui";
+import { ErrorText, LogoMark } from "../ui";
+import type { PublicPath } from "../App";
 
-export default function Auth({ done }: { done: () => void }) {
-  const [reg, setReg] = useState(false);
+export default function Auth({ mode, navigate, done }: { mode: "signin" | "register"; navigate: (p: PublicPath) => void; done: () => void }) {
+  const reg = mode === "register";
   const [f, setF] = useState({ name: "", email: "", password: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,49 +25,34 @@ export default function Auth({ done }: { done: () => void }) {
   }
 
   return (
-    <main className="auth">
-      <section className="auth-hero" aria-hidden="true">
-        <div className="brand"><span className="logo-mark">F</span>FairSplit</div>
-        <div>
-          <h2>Shared expenses,<br /><span className="accent-text">settled.</span></h2>
-          <p>Track what your room, trip or project team spends, split it any way you like, and settle with the fewest payments.</p>
-        </div>
-        <div className="preview-card">
-          <small>NET BALANCE</small>
-          <strong className="num pos">+₹1,240.00</strong>
-          <div className="preview-row"><span>Rahul → you</span><b className="num">₹620.00</b></div>
-          <div className="preview-row"><span>Sneha → you</span><b className="num">₹620.00</b></div>
-        </div>
-        <ul className="auth-points">
-          <li><Zap size={16} /> Four split modes, exact to the paisa</li>
-          <li><Users size={16} /> Fewest transfers to settle a group</li>
-          <li><ShieldCheck size={16} /> Budgets that warn you at 80%</li>
-        </ul>
-      </section>
-
-      <section className="auth-card">
-        <div className="brand mobile-only"><span className="logo-mark">F</span>FairSplit</div>
-        <h1>{reg ? "Create your account" : "Welcome back"}</h1>
-        <p className="muted">{reg ? "Start splitting in under a minute." : "Sign in to see your balances."}</p>
-        <form onSubmit={submit}>
+    <main className="auth-page">
+      <div className="auth-box">
+        <a className="logo" href="/" onClick={e => { e.preventDefault(); navigate("/"); }}><LogoMark size={24} />FairSplit</a>
+        <h1>{reg ? "Create your account" : "Sign in to FairSplit"}</h1>
+        <p>{reg ? "Free for students. You can invite your roommates after signing up." : "Use the email you registered with."}</p>
+        <form className="auth-form" onSubmit={submit}>
           {reg && (
-            <label>Name
-              <input required minLength={2} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+            <label className="field">Name
+              <input required minLength={2} autoComplete="name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
             </label>
           )}
-          <label>Email
+          <label className="field">Email
             <input required type="email" autoComplete="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
           </label>
-          <label>Password
+          <label className="field">Password
             <input required type="password" minLength={8} autoComplete={reg ? "new-password" : "current-password"} value={f.password} onChange={e => setF({ ...f, password: e.target.value })} />
+            {reg && <span className="hint">At least 8 characters.</span>}
           </label>
           <ErrorText text={err} />
-          <button className="btn primary block" disabled={busy}>{busy ? "Please wait…" : reg ? "Create account" : "Sign in"} {!busy && <ArrowRight size={16} />}</button>
+          <button className="btn primary block" disabled={busy}>{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
         </form>
-        <button className="link" onClick={() => setReg(!reg)}>
-          {reg ? "Already have an account? Sign in" : "New to FairSplit? Create an account"}
-        </button>
-      </section>
+        <p className="auth-alt">
+          {reg ? "Already have an account? " : "New to FairSplit? "}
+          <a href={reg ? "/signin" : "/register"} onClick={e => { e.preventDefault(); navigate(reg ? "/signin" : "/register"); }}>
+            {reg ? "Sign in" : "Create an account"}
+          </a>
+        </p>
+      </div>
     </main>
   );
 }
