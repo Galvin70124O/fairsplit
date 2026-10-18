@@ -2,40 +2,58 @@
 
 [![CI](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml)
 
-FairSplit is a full-stack expense-sharing and budget intelligence app: secure accounts, groups, validated splits, settlement optimization, budgets, notifications, receipt/OCR and AI integration boundaries.
+Shared expenses for hostel rooms, trips and project teams. Record a bill once, split it the way you agreed, and settle with the fewest payments.
+
+Live: https://fairsplit-hw7i.onrender.com
+
+## Features
+
+- **Splitting:** equal, exact amounts, percentages or shares, with any subset of the group and any payer. Every split adds up to the bill exactly. Amounts are integer paise, and a group's balances always sum to zero.
+- **Settling up:** the fewest suggested payments per group. "Pay via UPI" opens a `upi://pay` link on phones or shows a QR code on desktop. The payer marks a payment as paid (UPI or cash), and the receiver confirms or rejects it. Payment history has status badges.
+- **Recurring bills:** tick "Repeats monthly" on rent, mess fees or Wi-Fi. FairSplit adds each month's bill automatically, exactly once, and notifies the group. You can pause, resume or delete a recurring bill from the group page.
+- **Groups:** random invite codes, which the owner can regenerate. The owner can also rename or delete the group. Members can leave once they're settled up.
+- **Budgets and forecast:** monthly limits per category, with notifications at 80%. A month-end projection counts recurring bills once and projects only variable spending from your daily pace.
+- **Overview:** what you're owed and what you owe across groups, budget use, a 6-month spending chart, recent expenses and balances by group.
+- **Expenses:** search and filter by group, category and month, edit or delete (payer or group owner only), with paged lists grouped by month.
+- **Profile:** name, UPI ID and password.
 
 ## Stack
 
-React + TypeScript + Vite frontend; Express + TypeScript API; PostgreSQL + Prisma; JWT/bcrypt authentication; Vitest business-logic coverage. Monetary values are stored as integer paise (`amountCents`) so calculations do not use floating-point currency values.
+React 18 + TypeScript + Vite (recharts, lucide-react, qrcode) · Express 4 + TypeScript (zod, JWT, bcryptjs, helmet, express-rate-limit) · PostgreSQL 16 + Prisma 6 · Vitest + supertest · GitHub Actions · Render (app) + Neon (database).
 
 ## Run locally
 
-1. Copy `.env.example` to `.env` and set a long `JWT_SECRET`.
-2. Start Postgres: `docker compose up -d postgres` (or point `DATABASE_URL` at an existing PostgreSQL database).
-3. Install dependencies: `npm.cmd install` on Windows PowerShell (or `npm install` elsewhere).
-4. Generate and migrate: `npm run db:generate`, then `npm run db:migrate -- --name init`.
-5. Optional development data: `npm run db:seed`. Demo password: `password123`.
-6. Start both services: `npm run dev`. Client: http://localhost:5173; API: http://localhost:4000/health.
+On Windows PowerShell, use `npm.cmd` instead of `npm`.
 
-Validation/build: `npm test` and `npm run build`.
+1. Copy `.env.example` to `.env`, set `DATABASE_URL` and a long `JWT_SECRET`.
+2. Start Postgres (`docker compose up -d postgres`) or point `DATABASE_URL` at an existing database.
+3. `npm install`, then `npm run db:generate` and `npx prisma migrate deploy`.
+4. Seed: `npm run db:seed`, then optionally `npm run db:demo` for six months of realistic demo data. It's idempotent, so it's safe to rerun.
+5. `npm run dev`. The client runs on http://localhost:5173 and the API on http://localhost:4000/health.
 
-## Database design
+Demo logins (password `password123`): `galvin@example.com` (in every group), plus `arjun`, `priya`, `rahul`, `sneha`, `charan` and `harish` `@example.com`. Demo UPI IDs end in `@fairsplit`, which isn't a real bank handle, so no real payment can be made to them.
 
-`User`, `Group`, and `GroupMember` enforce membership. An `Expense` has a payer, category and relational `ExpenseParticipant` rows for each owed share. `Settlement` stores payment records; optimized settlement transfers are calculated from the ledger. `Budget` is unique per user/category/month. `RecurringExpense` contains scheduler-ready frequency and next-run fields. `Notification` is per-user. Categories are reusable rather than embedded strings.
+## Tests
 
-## Features and routes
+- `npm test`: unit tests for split maths, balances, settlement suggestions, the forecast, invite codes, rate limiting and error responses.
+- `npm run test:api`: API integration tests (auth, expense permissions, settlement rules, group management, recurring-bill idempotency, security headers). They need a **disposable** Postgres in `TEST_DATABASE_URL`:
 
-- Auth: register, login, current user, protected API routes (`/api/auth`).
-- Groups: create, join by invite, list/detail, owner-only removal, optimized transfers (`/api/groups`).
-- Expenses: filtered history plus server-authorized, validated creation (`/api/expenses`). Equal, exact, percentage, shares and custom split logic validates exact totals and rounding.
-- Dashboard and budget usage/affordability (`/api/dashboard`, `/api/budgets`).
-- Categories, notifications, receipt placeholder, and AI fallback are exposed under `/api`.
-- Responsive light/dark React UI includes login, dashboard, groups, expenses, add expense, budgets, notifications and AI/receipt interface.
+  ```sh
+  TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/fairsplit_test npx prisma migrate deploy   # with DATABASE_URL set to the same test URL
+  TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/fairsplit_test npm run test:api
+  ```
 
-## Production deployment
+  Without `TEST_DATABASE_URL` they're skipped with a message. They refuse to run if it points at the same database as `DATABASE_URL`, so they can't touch production.
+- `npm run build`: type-checks and builds the server and client.
 
-Set `DATABASE_URL`, `JWT_SECRET`, `CLIENT_URL`, and `PORT` in your provider’s encrypted environment variables. Run `npm run build`, apply `npx prisma migrate deploy`, then `npm run start -w server`; serve `client/dist` through a static host/CDN. Configure CORS with the deployed client URL. Never commit `.env`.
+CI runs all of the above on every push and pull request to `main`, against a fresh postgres:16 service.
 
-## Extension boundaries / limitations
+## Deployment
 
-The UI currently creates personal expenses; the server fully supports multi-member group participants but the detailed group-member split editor is an intended next UI increment. Budget creation and recurring-expense management schemas/APIs are intentionally ready for the same treatment. The recurring scheduler should invoke due records from a worker/cron service. Receipt uploads return a truthful “not configured” response until an OCR provider is connected. AI uses an environment-keyed provider boundary and a data-based fallback; no provider or key is fabricated.
+Render runs `render.yaml`: `npm install --include=dev && npx prisma generate && npm run build`, then `npx prisma migrate deploy && npm run start -w server`. The Express server also serves `client/dist`. Set `DATABASE_URL` and `JWT_SECRET` in Render's environment. Never commit `.env`.
+
+## Security
+
+Passwords are bcrypt-hashed. Login and register are rate-limited (10 attempts per 15 minutes per IP). Responses send helmet's secure headers, request bodies are capped at 100 kB, and error responses never include stack traces or internal details. Every route checks group membership and ownership on the server.
+
+Known limitation: the session token is a JWT stored in `localStorage`. Moving it to an httpOnly, Secure, SameSite cookie with CSRF protection would be the next hardening step.
