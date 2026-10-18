@@ -1,5 +1,7 @@
 # FairSplit
 
+[![CI](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml)
+
 FairSplit is a full-stack expense-sharing and budget intelligence app: secure accounts, groups, validated splits, settlement optimization, budgets, notifications, receipt/OCR and AI integration boundaries.
 
 ## Stack

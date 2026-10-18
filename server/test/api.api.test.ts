@@ -1,0 +1,212 @@
+/**
+ * API integration tests: real Express app + real Postgres (TEST_DATABASE_URL only, see guard.ts).
+ * Every run creates fresh, uniquely named users and groups, so it can run repeatedly on the same database.
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import request from "supertest";
+import { apiTestsEnabled } from "./guard.js";
+
+describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
+  let app: any, prisma: any, materialiseDue: any;
+  const run = Date.now().toString(36);
+  const cat: Record<string, string> = {};
+  type U = { id: string; token: string; name: string };
+  const users: Record<string, U> = {};
+
+  const as = (u: U) => ({
+    get: (p: string) => request(app).get(p).set("Authorization", `Bearer ${u.token}`),
+    post: (p: string, b?: object) => request(app).post(p).set("Authorization", `Bearer ${u.token}`).send(b ?? {}),
+    put: (p: string, b: object) => request(app).put(p).set("Authorization", `Bearer ${u.token}`).send(b),
+    patch: (p: string, b: object) => request(app).patch(p).set("Authorization", `Bearer ${u.token}`).send(b),
+    del: (p: string, b?: object) => request(app).delete(p).set("Authorization", `Bearer ${u.token}`).send(b ?? {}),
+  });
+  const today = () => new Date().toISOString().slice(0, 10);
+  async function register(name: string) {
+    const r = await request(app).post("/api/auth/register").send({ name, email: `${name.toLowerCase()}.${run}@test.local`, password: "password123" });
+    expect(r.status).toBe(201);
+    return (users[name] = { id: r.body.user.id, token: r.body.token, name });
+  }
+  async function groupWith(owner: U, members: U[], name = `Group ${run} ${Math.random().toString(36).slice(2, 6)}`) {
+    const g = (await as(owner).post("/api/groups", { name })).body;
+    for (const m of members) expect((await as(m).post("/api/groups/join", { inviteCode: g.inviteCode })).status).toBe(200);
+    return g;
+  }
+  const equalExpense = (groupId: string, payer: U, people: U[], amount: string, extra: object = {}) => ({
+    description: `Bill ${Math.random().toString(36).slice(2, 7)}`, amount, date: today(), categoryId: cat.Food, groupId, payerId: payer.id,
+    splitMethod: "EQUAL", participants: people.map(p => ({ userId: p.id, value: 1 })), ...extra,
+  });
+  const balances = async (u: U, groupId: string) => (await as(u).get(`/api/groups/${groupId}/settlements`)).body;
+
+  beforeAll(async () => {
+    ({ app } = await import("../src/app.js"));
+    ({ prisma } = await import("../src/lib/prisma.js"));
+    ({ materialiseDue } = await import("../src/lib/recurring.js"));
+    for (const name of ["Food", "Transport", "Rent", "Utilities", "Entertainment", "Projects"])
+      cat[name] = (await prisma.category.upsert({ where: { name }, update: {}, create: { name } })).id;
+    for (const n of ["Owner", "Member", "Other", "Outsider"]) await register(n);
+  });
+
+  describe("auth", () => {
+    it("logs in with the right password only", async () => {
+      expect((await request(app).post("/api/auth/login").send({ email: `owner.${run}@test.local`, password: "password123" })).status).toBe(200);
+      const bad = await request(app).post("/api/auth/login").send({ email: `owner.${run}@test.local`, password: "wrong-password" });
+      expect(bad.status).toBe(401);
+      expect(bad.body.error).toBe("Invalid email or password");
+    });
+    it("rejects duplicate emails and protects /me", async () => {
+      expect((await request(app).post("/api/auth/register").send({ name: "Owner", email: `owner.${run}@test.local`, password: "password123" })).status).toBe(409);
+      expect((await request(app).get("/api/auth/me")).status).toBe(401);
+      expect((await request(app).get("/api/auth/me").set("Authorization", "Bearer not-a-token")).status).toBe(401);
+    });
+    it("validates the UPI ID and requires the current password to change it", async () => {
+      expect((await as(users.Owner).patch("/api/auth/me", { name: "Owner", upiId: "not-a-upi" })).status).toBe(400);
+      const ok = await as(users.Owner).patch("/api/auth/me", { name: "Owner", upiId: "Owner.Test@okhdfc" });
+      expect(ok.status).toBe(200);
+      expect(ok.body.upiId).toBe("owner.test@okhdfc");
+      expect((await as(users.Other).post("/api/auth/password", { currentPassword: "nope-nope", newPassword: "password456" })).status).toBe(400);
+      expect((await as(users.Other).post("/api/auth/password", { currentPassword: "password123", newPassword: "password456" })).status).toBe(204);
+      expect((await request(app).post("/api/auth/login").send({ email: `other.${run}@test.local`, password: "password456" })).status).toBe(200);
+    });
+  });
+
+  describe("expenses: create, edit and delete permissions", () => {
+    let g: any, expenseId: string;
+    beforeAll(async () => {
+      g = await groupWith(users.Owner, [users.Member, users.Other]);
+      const r = await as(users.Member).post("/api/expenses", equalExpense(g.id, users.Member, [users.Owner, users.Member, users.Other], "300"));
+      expect(r.status).toBe(201);
+      expenseId = r.body.id;
+    });
+    it("splits exactly and keeps the group balanced", async () => {
+      const s = await balances(users.Owner, g.id);
+      expect(Object.values(s.balances).reduce((a: number, b: any) => a + b, 0)).toBe(0);
+      expect(s.balances[users.Member.id]).toBe(20000);
+    });
+    it("rejects an invalid split without crashing the API", async () => {
+      const r = await as(users.Member).post("/api/expenses", { ...equalExpense(g.id, users.Member, [users.Owner, users.Member], "100"), splitMethod: "EXACT", participants: [{ userId: users.Owner.id, value: 40 }, { userId: users.Member.id, value: 50 }] });
+      expect(r.status).toBe(400);
+      expect(r.body.error).toMatch(/Exact amounts/);
+      expect((await request(app).get("/health")).status).toBe(200);
+    });
+    it("lets only the payer or the group owner edit", async () => {
+      const body = equalExpense(g.id, users.Member, [users.Owner, users.Member, users.Other], "330");
+      expect((await as(users.Other).put(`/api/expenses/${expenseId}`, body)).status).toBe(403);
+      expect((await as(users.Outsider).put(`/api/expenses/${expenseId}`, body)).status).toBe(403);
+      expect((await as(users.Member).put(`/api/expenses/${expenseId}`, body)).status).toBe(200);
+      expect((await as(users.Owner).put(`/api/expenses/${expenseId}`, body)).status).toBe(200);
+    });
+    it("lets only the payer or the group owner delete", async () => {
+      expect((await as(users.Other).del(`/api/expenses/${expenseId}`)).status).toBe(403);
+      expect((await as(users.Owner).del(`/api/expenses/${expenseId}`)).status).toBe(204);
+      expect((await as(users.Member).get(`/api/expenses/${expenseId}`)).status).toBe(404);
+    });
+    it("keeps personal expenses private", async () => {
+      const r = await as(users.Outsider).post("/api/expenses", { ...equalExpense("", users.Outsider, [users.Outsider], "50"), groupId: null });
+      expect(r.status).toBe(201);
+      expect((await as(users.Member).get(`/api/expenses/${r.body.id}`)).status).toBe(404);
+      expect((await as(users.Member).del(`/api/expenses/${r.body.id}`)).status).toBe(403);
+    });
+  });
+
+  describe("settlements: confirm and reject rules", () => {
+    let g: any;
+    beforeAll(async () => {
+      g = await groupWith(users.Owner, [users.Member]);
+      await as(users.Owner).post("/api/expenses", equalExpense(g.id, users.Owner, [users.Owner, users.Member], "200")); // Member owes Owner ₹100
+    });
+    it("only the receiver can confirm, and only once", async () => {
+      const p = (await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Owner.id, amount: "40", method: "UPI" })).body;
+      expect((await balances(users.Owner, g.id)).transfers[0].amountCents).toBe(10000); // pending isn't applied
+      expect((await as(users.Member).post(`/api/settlements/${p.id}/confirm`)).status).toBe(403);
+      expect((await as(users.Owner).post(`/api/settlements/${p.id}/confirm`)).status).toBe(200);
+      expect((await as(users.Owner).post(`/api/settlements/${p.id}/confirm`)).status).toBe(409);
+      expect((await balances(users.Owner, g.id)).transfers[0].amountCents).toBe(6000); // partial payment shrinks it
+      expect((await as(users.Member).del(`/api/settlements/${p.id}`)).status).toBe(409); // confirmed can't be cancelled
+    });
+    it("a rejected payment doesn't change balances; the payer can cancel a pending one", async () => {
+      const r = (await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Owner.id, amount: "10", method: "CASH" })).body;
+      expect((await as(users.Owner).post(`/api/settlements/${r.id}/reject`)).status).toBe(200);
+      expect((await balances(users.Owner, g.id)).transfers[0].amountCents).toBe(6000);
+      const c = (await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Owner.id, amount: "10", method: "CASH" })).body;
+      expect((await as(users.Owner).del(`/api/settlements/${c.id}`)).status).toBe(403);
+      expect((await as(users.Member).del(`/api/settlements/${c.id}`)).status).toBe(204);
+    });
+    it("validates amount, receiver and method", async () => {
+      expect((await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Owner.id, amount: 0, method: "UPI" })).status).toBe(400);
+      expect((await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Member.id, amount: 5, method: "UPI" })).status).toBe(400);
+      expect((await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Outsider.id, amount: 5, method: "UPI" })).status).toBe(400);
+      expect((await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Owner.id, amount: 5, method: "CARD" })).status).toBe(400);
+    });
+  });
+
+  describe("group management", () => {
+    it("issues random, unambiguous invite codes and can regenerate them", async () => {
+      const g = await groupWith(users.Owner, []);
+      expect(g.inviteCode).toMatch(/^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{6}$/);
+      expect((await as(users.Member).post(`/api/groups/${g.id}/invite-code`)).status).toBe(404); // not a member
+      const r = await as(users.Owner).post(`/api/groups/${g.id}/invite-code`);
+      expect(r.status).toBe(200);
+      expect(r.body.inviteCode).not.toBe(g.inviteCode);
+      expect((await as(users.Member).post("/api/groups/join", { inviteCode: g.inviteCode })).status).toBe(404);
+      expect((await as(users.Member).post("/api/groups/join", { inviteCode: r.body.inviteCode })).status).toBe(200);
+    });
+    it("blocks leaving and removal until the balance is zero and nothing is pending", async () => {
+      const g = await groupWith(users.Owner, [users.Member]);
+      await as(users.Owner).post("/api/expenses", equalExpense(g.id, users.Owner, [users.Owner, users.Member], "150")); // Member owes ₹75
+      const leave = await as(users.Member).post(`/api/groups/${g.id}/leave`);
+      expect(leave.status).toBe(409);
+      expect(leave.body.error).toMatch(/Settle ₹75\.00 first/);
+      const remove = await as(users.Owner).del(`/api/groups/${g.id}/members/${users.Member.id}`);
+      expect(remove.status).toBe(409);
+      expect(remove.body.error).toMatch(/owes ₹75\.00/);
+      const p = (await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Owner.id, amount: "75", method: "UPI" })).body;
+      expect((await as(users.Member).post(`/api/groups/${g.id}/leave`)).body.error).toMatch(/pending/);
+      await as(users.Owner).post(`/api/settlements/${p.id}/confirm`);
+      expect((await as(users.Owner).post(`/api/groups/${g.id}/leave`)).status).toBe(400); // the owner can't leave
+      expect((await as(users.Member).post(`/api/groups/${g.id}/leave`)).status).toBe(204);
+      expect((await as(users.Member).get(`/api/groups/${g.id}`)).status).toBe(404);
+    });
+    it("only the owner renames or deletes, and deleting needs the exact name", async () => {
+      const name = `Doomed ${run}`;
+      const g = await groupWith(users.Owner, [users.Member], name);
+      await as(users.Member).post("/api/expenses", equalExpense(g.id, users.Member, [users.Owner, users.Member], "90"));
+      expect((await as(users.Member).patch(`/api/groups/${g.id}`, { name: "Hijacked" })).status).toBe(403);
+      expect((await as(users.Owner).patch(`/api/groups/${g.id}`, { name: `${name} 2` })).body.name).toBe(`${name} 2`);
+      expect((await as(users.Member).del(`/api/groups/${g.id}`, { confirmName: `${name} 2` })).status).toBe(403);
+      expect((await as(users.Owner).del(`/api/groups/${g.id}`, { confirmName: name })).status).toBe(400);
+      expect((await as(users.Owner).del(`/api/groups/${g.id}`, { confirmName: `${name} 2` })).status).toBe(204);
+      // Its expenses are gone, not turned into "personal" ones.
+      expect(await prisma.expense.count({ where: { groupId: g.id } })).toBe(0);
+      expect((await as(users.Member).get("/api/expenses")).body.some((e: any) => e.groupId === null && e.amountCents === 9000)).toBe(false);
+    });
+  });
+
+  describe("recurring bills", () => {
+    it("creates each month's bill exactly once, even when runs race", async () => {
+      const g = await groupWith(users.Owner, [users.Member]);
+      const start = new Date(); start.setUTCMonth(start.getUTCMonth() - 2); start.setUTCDate(3);
+      const first = await as(users.Owner).post("/api/expenses", { ...equalExpense(g.id, users.Owner, [users.Owner, users.Member], "1000"), description: "Rent", date: start.toISOString().slice(0, 10), repeatMonthly: { dayOfMonth: 3 } });
+      expect(first.status).toBe(201);
+      expect(first.body.recurringExpenseId).toBeTruthy();
+      const now = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 4)); // just after this month's day 3
+      const results = await Promise.all(Array.from({ length: 6 }, () => materialiseDue(prisma, { groupId: g.id, now })));
+      expect(results.reduce((a: number, b: number) => a + b, 0)).toBe(2); // last month + this month, created once in total
+      expect(await materialiseDue(prisma, { groupId: g.id, now })).toBe(0); // rerun: nothing new
+      const bills = await prisma.expense.findMany({ where: { groupId: g.id, description: "Rent" }, orderBy: { date: "asc" } });
+      expect(bills.map((b: any) => b.recurringPeriod)).toEqual([0, 1, 2].map(k => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2 + k, 1)).toISOString().slice(0, 7)));
+      for (const b of bills) expect(await prisma.expenseParticipant.aggregate({ where: { expenseId: b.id }, _sum: { shareCents: true } })).toMatchObject({ _sum: { shareCents: 100000 } });
+      expect(await prisma.notification.count({ where: { userId: users.Member.id, type: "RECURRING_EXPENSE", message: { contains: g.name } } })).toBe(2);
+    });
+    it("doesn't create bills while paused, and deleting keeps past bills", async () => {
+      const g = await groupWith(users.Owner, [users.Member]);
+      const start = new Date(); start.setUTCMonth(start.getUTCMonth() - 1); start.setUTCDate(1);
+      const first = (await as(users.Owner).post("/api/expenses", { ...equalExpense(g.id, users.Owner, [users.Owner, users.Member], "500"), description: "Wi-Fi", date: start.toISOString().slice(0, 10), repeatMonthly: { dayOfMonth: 1 } })).body;
+      const id = first.recurringExpenseId;
+      expect((await as(users.Member).patch(`/api/recurring/${id}`, { active: false })).status).toBe(403); // not payer or owner
+      expect((await as(users.Owner).patch(`/api/recurring/${id}`, { active: false })).status).toBe(200);
+      expect(await materialiseDue(prisma, { groupId: g.id, now: new Date(Date.now() + 40 * 864e5) })).toBe(0);
+      expect((await as(users.Owner).del(`/api/recurring/${id}`)).status).toBe(204);
+      expect(await prisma.expense.count({ where: { groupId: g.id, description: "Wi-Fi" } })).toBe(1);
+    });
+  });
+});
