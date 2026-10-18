@@ -181,6 +181,23 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("security", () => {
+    it("sends secure headers and hides the framework", async () => {
+      const r = await request(app).get("/health");
+      expect(r.headers["x-content-type-options"]).toBe("nosniff");
+      expect(r.headers["content-security-policy"]).toMatch(/default-src 'self'/);
+      expect(r.headers["strict-transport-security"]).toBeDefined();
+      expect(r.headers["x-powered-by"]).toBeUndefined();
+    });
+    it("rejects oversized and malformed bodies without a stack trace", async () => {
+      const big = await request(app).post("/api/auth/login").set("Content-Type", "application/json").send(JSON.stringify({ email: "x".repeat(200_000) }));
+      expect(big.status).toBe(413);
+      const bad = await request(app).post("/api/expenses").set("Authorization", `Bearer ${users.Owner.token}`).set("Content-Type", "application/json").send("{oops");
+      expect(bad.status).toBe(400);
+      for (const r of [big, bad]) expect(r.text).not.toMatch(/at .*\.(ts|js):\d+|node_modules|stack/i);
+    });
+  });
+
   describe("recurring bills", () => {
     it("creates each month's bill exactly once, even when runs race", async () => {
       const g = await groupWith(users.Owner, [users.Member]);
