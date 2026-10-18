@@ -167,7 +167,9 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .panel-pad { padding: 16px; }
 .section { margin-top: 32px; }
 .section:first-child { margin-top: 0; }
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; margin-bottom: 8px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; min-height: 32px; margin-bottom: 8px; }
+.row-actions { display: flex; gap: 8px; flex: none; }
+.lbl-short { display: none; }
 .section-head small { color: var(--text-3); }
 .stack-16 { display: grid; gap: 16px; }
 .layout-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
@@ -369,6 +371,10 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   .summary > div + div { border-left: 0; border-top: 1px solid var(--border); }
   .summary strong { font-size: 16px; line-height: 24px; }
   .hide-sm { display: none; }
+  .rows > li { flex-wrap: wrap; }
+  .rows .row-actions { flex-basis: 100%; justify-content: flex-end; }
+  .lbl-long { display: none; }
+  .lbl-short { display: inline; }
   .table td, .table th { padding-left: 12px; padding-right: 12px; }
   .table .cell-sub { display: block; }
   .table .col-date { width: auto; }

@@ -17,7 +17,7 @@ const MODE_HINT: Record<SplitMethod, string> = {
   PERCENTAGE: "Enter a percentage for each person. The percentages must add up to 100.",
   SHARES: "Enter a weight for each person, for example 2 for someone who had a double portion.",
 };
-const MODE_LABEL: Record<SplitMethod, string> = { EQUAL: "Equal", EXACT: "Exact amounts", PERCENTAGE: "Percentages", SHARES: "Shares" };
+const MODE_LABEL: Record<SplitMethod, [string, string]> = { EQUAL: ["Equal", "Equal"], EXACT: ["Exact amounts", "Exact"], PERCENTAGE: ["Percentages", "Percent"], SHARES: ["Shares", "Shares"] };
 
 export default function AddExpense({ go, groupId, select, expenseId }: Props) {
   const [cats, setCats] = useState<any[]>([]);
@@ -209,7 +209,7 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
                   <div className="segmented" role="radiogroup" aria-label="Split type">
                     {(["EQUAL", "EXACT", "PERCENTAGE", "SHARES"] as SplitMethod[]).map(m => (
                       <button type="button" key={m} role="radio" aria-checked={f.splitMethod === m} className={f.splitMethod === m ? "on" : ""} onClick={() => setMode(m)}>
-                        {MODE_LABEL[m]}
+                        <span className="lbl-long">{MODE_LABEL[m][0]}</span><span className="lbl-short">{MODE_LABEL[m][1]}</span>
                       </button>
                     ))}
                   </div>

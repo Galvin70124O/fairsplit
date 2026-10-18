@@ -122,7 +122,7 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
                   <ul><li>Leave out anyone who wasn't there</li><li>Record who actually paid</li><li>See each person's share before saving</li></ul>
                 </div>
                 <div className="panel" aria-hidden="true">
-                  <div className="panel-pad split-head"><h3>Pizza night · {money(120000)}</h3><span className="segmented"><button>Equal</button><button>Exact amounts</button><button>Percentages</button><button className="on">Shares</button></span></div>
+                  <div className="panel-pad split-head"><h3>Pizza night · {money(120000)}</h3><span className="segmented"><button>Equal</button><button><span className="lbl-long">Exact amounts</span><span className="lbl-short">Exact</span></button><button><span className="lbl-long">Percentages</span><span className="lbl-short">Percent</span></button><button className="on">Shares</button></span></div>
                   <table className="table static">
                     <thead><tr><th>Person</th><th className="right">Shares</th><th className="right">Owes</th></tr></thead>
                     <tbody>{[["Arjun", 2, 48000], ["Priya", 1, 24000], ["Rahul", 1, 24000], ["Sneha", 1, 24000]].map(([n, w, c]) => <tr key={n}><td>{n}</td><td className="num">{w}</td><td className="num">{money(c as number)}</td></tr>)}</tbody>
@@ -139,7 +139,7 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
                 <div className="panel" aria-hidden="true">
                   <div className="panel-pad"><h3>Suggested payments · Room 214</h3></div>
                   <ul className="rows" style={{ borderTop: "1px solid var(--border)" }}>
-                    <li><span className="grow">Rahul pays Priya</span><span className="num">{money(62000)}</span><span className="btn sm">Mark as paid</span></li>
+                    <li><span className="grow">Rahul pays Priya</span><span className="num">{money(62000)}</span><span className="row-actions"><span className="btn sm">Mark as paid</span></span></li>
                     <li><span className="grow">Sneha pays Priya</span><span className="num">{money(41050)}</span><span className="badge warn">Pending</span></li>
                     <li><span className="grow">Arjun pays Priya</span><span className="num">{money(81200)}</span><span className="badge pos">Confirmed</span></li>
                   </ul>

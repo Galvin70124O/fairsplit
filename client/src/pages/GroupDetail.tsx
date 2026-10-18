@@ -1,5 +1,4 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
 import { AvatarRow, Empty, ErrorText, Loading, Modal, PageHead, SkeletonRows, User, money, shortDate } from "../ui";
@@ -73,9 +72,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
           <span className="sep" />
           <span>Invite code <code>{g.inviteCode}</code> <button className="link" onClick={copy}>{copied ? "Copied" : "Copy"}</button></span>
         </span>
-      }>
-        <button className="btn primary" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
-      </PageHead>
+      } />
 
       <section className="section">
         <div className="section-head"><h2>Suggested payments</h2><small>Fewest payments to settle the group</small></div>
@@ -86,7 +83,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                 <li key={`${t.from}-${t.to}`}>
                   <span className="grow">{nameOf(t.from)} {t.from === me?.id ? "pay" : "pays"} {t.to === me?.id ? "you" : nameOf(t.to)}</span>
                   <span className={`num${t.from === me?.id ? " neg" : t.to === me?.id ? " pos" : ""}`}>{money(t.amountCents)}</span>
-                  {t.from === me?.id && <button className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>}
+                  {t.from === me?.id && <span className="row-actions"><button className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button></span>}
                 </li>
               ))}
             </ul>
@@ -108,11 +105,11 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                       <small>{methodText(p)} · {shortDate(p.createdAt)}</small>
                     </span>
                     <span className="num">{money(p.amountCents)}</span>
-                    {toMe && <>
+                    {toMe && <span className="row-actions">
                       <button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)}>Reject</button>
                       <button className="btn sm primary" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`)}>Confirm</button>
-                    </>}
-                    {fromMe && <button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>Cancel</button>}
+                    </span>}
+                    {fromMe && <span className="row-actions"><button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>Cancel</button></span>}
                   </li>
                 );
               })}
