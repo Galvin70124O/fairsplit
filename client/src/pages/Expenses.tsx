@@ -1,0 +1,47 @@
+import { useEffect, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { api } from "../api";
+import { CatBubble, Empty, ErrorText, PageHead, User, money, shortDate } from "../ui";
+
+export default function Expenses({ me, go }: { me?: User; go: (p: string) => void }) {
+  const [x, setX] = useState<any[]>([]);
+  const [q, setQ] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => api(`/expenses?search=${encodeURIComponent(q)}`).then(setX).catch(e => setErr(e.message)), 200);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  return (
+    <>
+      <PageHead title="Expenses 🧾" sub="Everything you paid for or shared.">
+        <button className="btn primary" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
+      </PageHead>
+      <label className="search"><Search size={18} /><input placeholder="Search expenses…" value={q} onChange={e => setQ(e.target.value)} /></label>
+      <ErrorText text={err} />
+      <section className="card">
+        {x.length ? (
+          <ul className="list">
+            {x.map(e => {
+              // Show the signed-in user's own share, not whoever happens to be listed first.
+              const mine = e.participants.find((p: any) => p.userId === me?.id)?.shareCents ?? 0;
+              return (
+                <li key={e.id} className="item">
+                  <CatBubble name={e.category.name} />
+                  <div className="item-main">
+                    <b>{e.description}</b>
+                    <small>{e.category.name} · {shortDate(e.date)} · {e.payer.id === me?.id ? "you paid" : `${e.payer.name} paid`}{e.group ? ` · ${e.group.name}` : ""}</small>
+                  </div>
+                  <div className="item-amt">
+                    <b>{money(e.amountCents)}</b>
+                    <small>your share {money(mine)}</small>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <Empty emoji="🔍" title={q ? "No matches" : "No expenses yet"} text={q ? "Try a different word." : "Add one to start tracking."} />}
+      </section>
+    </>
+  );
+}

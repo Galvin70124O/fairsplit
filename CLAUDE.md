@@ -18,12 +18,14 @@ Budget-aware expense manager for hostel students (college project).
 - Done: auth, groups (create/join by invite/owner removal/optimized transfers), expenses with equal/exact/percentage/shares/custom splits, dashboard, budget usage, categories, notifications; React UI with light/dark theme.
 - Done (2026-10-18): group split editor in `client/src/AddExpense.tsx`. You can pick the payer, tick or untick participants, and use any of the 4 split modes with a live per-person preview (`client/src/split.ts` mirrors `server/src/lib/money.ts`), a "Split evenly" helper and Save disabled until the split is valid. The server's percentage check now compares in hundredths, so decimals like 33.33/33.33/33.34 pass.
 - Fixed (2026-10-18): split editor review. Group switches no longer show or submit stale members, personal expenses always save as EQUAL, saving opens the group the expense was saved to, and `calculateSplit` rejects negative or fractional EXACT shares. Client/server split parity is enforced by `client/src/split.test.ts` (run by the server Vitest via `server/vitest.config.ts`, excluded from the client tsc build).
-- Partial: Budget creation and recurring-expense management have schema/API groundwork but no UI.
+- Done (2026-10-18): UI redesign (playful theme, Baloo 2 + Nunito). Shared pieces in `client/src/ui.tsx`, one file per page in `client/src/pages/`. Desktop sidebar; on phones (<=760px) a top bar, bottom tab bar and floating add button. Light/dark tokens in `client/src/styles.css`; the theme choice is saved in localStorage (`fairsplit_theme`). The Budgets page can create/update monthly budgets.
+- Fixed (2026-10-18): the Dashboard "Budget left" figure used a local-time month start and missed budgets (stored at UTC month start) on non-UTC machines. The add-expense form overflowed its card at 375px. Logging out now resets the page and selected group. Each page was checked at 1280px and 375px in light and dark mode with no console errors.
+- Partial: recurring-expense management has schema/API groundwork but no UI.
 - Not started: recurring-expense scheduler (worker/cron), real OCR for receipts (returns "not configured"), real AI provider (data-based fallback only).
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.
 
 - Deploy (2026-10-18): database on Neon (`DATABASE_URL` in `.env`, first migration `prisma/migrations/*_init`). Hosting on Render via `render.yaml`: one free web service; in production the Express server also serves `client/dist`, and the client calls same-origin `/api`.
-- Git (2026-10-18): private GitHub repo https://github.com/Galvin70124O/fairsplit, branch `main` tracks `origin/main`. `.env`, `node_modules`, `dist` and `*.tsbuildinfo` are git-ignored (verified: only `.env.example` is tracked). Next: create the Render service from `render.yaml`.
+- Git (2026-10-18): private GitHub repo https://github.com/Galvin70124O/fairsplit, branch `main` tracks `origin/main`. `.env`, `node_modules`, `dist` and `*.tsbuildinfo` are git-ignored (verified: only `.env.example` is tracked). Render auto-deploys `main` to https://fairsplit-hw7i.onrender.com.
 
 ## Rules
 - Store money as integers (paise), never floats. Fields are named `*Cents` (e.g. `amountCents`, `shareCents`) but hold paise.

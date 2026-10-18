@@ -1,0 +1,63 @@
+import { FormEvent, useEffect, useState } from "react";
+import { api } from "../api";
+import { AvatarStack, Empty, ErrorText, PageHead } from "../ui";
+
+export default function Groups({ openGroup }: { openGroup: (id: string) => void }) {
+  const [g, setG] = useState<any[]>([]);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const load = () => api("/groups").then(setG).catch(e => setErr(e.message));
+  useEffect(() => { void load(); }, []);
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    try { await api("/groups", { method: "POST", body: JSON.stringify({ name }) }); setName(""); load(); }
+    catch (x: any) { setErr(x.message); }
+  }
+  async function join(e: FormEvent) {
+    e.preventDefault();
+    try { await api("/groups/join", { method: "POST", body: JSON.stringify({ inviteCode: code.trim() }) }); setCode(""); load(); }
+    catch (x: any) { setErr(x.message); }
+  }
+
+  return (
+    <>
+      <PageHead title="Groups 👯" sub="Rooms, trips, project teams: anything you split with." />
+      <ErrorText text={err} />
+      <div className="grid wide-left">
+        <section className="card">
+          <div className="card-head"><h2>Your groups</h2></div>
+          {g.length ? (
+            <div className="group-tiles">
+              {g.map(x => (
+                <button className="group-tile" key={x.id} onClick={() => openGroup(x.id)}>
+                  <span className="group-emoji">🏠</span>
+                  <b>{x.name}</b>
+                  <small>{x.members.length} members · {x._count.expenses} expenses</small>
+                  <AvatarStack names={x.members.map((m: any) => m.user.name)} />
+                </button>
+              ))}
+            </div>
+          ) : <Empty emoji="👯" title="No groups yet" text="Create one, or join with a friend's invite code." />}
+        </section>
+        <div className="stack">
+          <section className="card">
+            <h2>✨ New group</h2>
+            <form className="row-form" onSubmit={create}>
+              <input placeholder="e.g. Room 214" value={name} onChange={e => setName(e.target.value)} required minLength={2} />
+              <button className="btn primary">Create</button>
+            </form>
+          </section>
+          <section className="card">
+            <h2>🎟️ Join with a code</h2>
+            <form className="row-form" onSubmit={join}>
+              <input placeholder="Invite code" value={code} onChange={e => setCode(e.target.value)} required />
+              <button className="btn">Join</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

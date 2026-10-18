@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import { Avatar, PageHead, catEmoji } from "./ui";
 import { evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
 type Person = { id: string; name: string; email?: string };
@@ -95,6 +96,8 @@ export default function AddExpense({ go, groupId, select }: Props) {
     const i = chosen.findIndex(m => m.id === id);
     return i < 0 ? 0 : preview.shares[i] ?? 0;
   };
+  // Budgets track your own share, so the hint uses that, not the whole bill.
+  const myShare = !me ? 0 : isGroup ? (preview.error ? 0 : shareOf(me.id)) : totalPaise;
   const payerName = members.find(m => m.id === f.payerId)?.name ?? "you";
   const payerShares = !!included[f.payerId];
   const blocker = !me || loadingMembers ? "Loading group members…" : !totalPaise ? "Enter an amount." : preview.error;
@@ -139,13 +142,8 @@ export default function AddExpense({ go, groupId, select }: Props) {
 
   return (
     <>
-      <div className="top">
-        <div>
-          <h1>Add expense</h1>
-          <p>Split now; settle later.</p>
-        </div>
-      </div>
-      <section className="panel form">
+      <PageHead title="Add expense ✍️" sub="Split now, settle later." />
+      <section className="card form">
         <form onSubmit={submit}>
           <label>
             Description
@@ -160,12 +158,18 @@ export default function AddExpense({ go, groupId, select }: Props) {
             Date
             <input type="date" required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
           </label>
-          <label>
-            Category
-            <select value={f.categoryId} onChange={e => setF({ ...f, categoryId: e.target.value })}>
-              {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
+          <div className="full field">
+            <span className="field-label">Category</span>
+            <div className="cat-chips" role="radiogroup" aria-label="Category">
+              {cats.map(c => (
+                <button type="button" role="radio" aria-checked={f.categoryId === c.id} key={c.id}
+                  className={f.categoryId === c.id ? "cat-chip on" : "cat-chip"}
+                  onClick={() => setF({ ...f, categoryId: c.id })}>
+                  <span>{catEmoji(c.name)}</span>{c.name}
+                </button>
+              ))}
+            </div>
+          </div>
           <label>
             Group
             <select value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })}>
@@ -205,6 +209,7 @@ export default function AddExpense({ go, groupId, select }: Props) {
                     <label className="who">
                       <input type="checkbox" checked={on}
                         onChange={e => setIncluded({ ...included, [m.id]: e.target.checked })} />
+                      <Avatar name={m.name} size={30} />
                       <span>
                         {m.name}{m.id === me?.id ? " (you)" : ""}
                         {m.id === f.payerId && <em className="paid">paid</em>}
@@ -248,14 +253,15 @@ export default function AddExpense({ go, groupId, select }: Props) {
             <textarea value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
           </label>
           {err && <p className="error">{err}</p>}
-          <button className="primary" disabled={saving || !!blocker} title={blocker ?? ""}>
+          <button className="btn primary block full" disabled={saving || !!blocker} title={blocker ?? ""}>
             {saving ? "Saving…" : "Save expense"}
           </button>
         </form>
-        {afford && (
-          <p className="hint">
-            This expense uses {afford.percentOfRemaining ?? "more than 100"}% of your remaining budget. After this
-            expense: {money(afford.afterCents)}.
+        {afford && myShare > 0 && (
+          <p className="hint budget-hint">
+            🎯 Your share ({money(myShare)}) uses{" "}
+            <b>{afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than 100%"}</b>{" "}
+            of your remaining budget. Left after this: <b>{money(afford.remainingCents - myShare)}</b>.
           </p>
         )}
       </section>

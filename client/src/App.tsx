@@ -1,11 +1,102 @@
-import {useEffect,useState} from "react";import {api,getToken} from "./api";import AddExpense from "./AddExpense";import {Home,Users,ReceiptIndianRupee,PiggyBank,Bell,Plus,LogOut,Sun} from "lucide-react";
-type User={id:string,name:string,email:string};const money=(c=0)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(c/100);const Error=({text}:{text:string})=>text?<p className="error">{text}</p>:null;const Empty=({text}:{text:string})=><p className="empty">{text}</p>;
-const Nav=({page,setPage,logout}:{page:string;setPage:(x:string)=>void;logout:()=>void})=><aside><div className="brand">Fair<span>Split</span></div><small>SMART MONEY, SHARED FAIRLY</small>{[["dashboard",Home,"Dashboard"],["groups",Users,"Groups"],["expenses",ReceiptIndianRupee,"Expenses"],["budgets",PiggyBank,"Budgets"],["notifications",Bell,"Notifications"]].map(([id,Icon,label]:any)=><button key={id} className={page===id?"nav active":"nav"} onClick={()=>setPage(id)}><Icon size={18}/>{label}</button>)}<button className="nav" onClick={logout}><LogOut size={18}/>Sign out</button></aside>;
-function Auth({done}:{done:()=>void}){const[reg,setReg]=useState(false),[f,setF]=useState({name:"",email:"",password:""}),[err,setErr]=useState(""),[busy,setBusy]=useState(false);async function submit(e:any){e.preventDefault();setBusy(true);setErr("");try{const r=await api(`/auth/${reg?"register":"login"}`,{method:"POST",body:JSON.stringify(f)});localStorage.setItem("fairsplit_token",r.token);done()}catch(x:any){setErr(x.message)}finally{setBusy(false)}}return <main className="auth"><section><div className="brand">Fair<span>Split</span></div><h1>{reg?"Start splitting fairly":"Welcome back"}</h1><p>Smart expense splitting that understands your budget.</p><form onSubmit={submit}>{reg&&<label>Name<input required minLength={2} value={f.name} onChange={e=>setF({...f,name:e.target.value})}/></label>}<label>Email<input required type="email" value={f.email} onChange={e=>setF({...f,email:e.target.value})}/></label><label>Password<input required type="password" minLength={8} value={f.password} onChange={e=>setF({...f,password:e.target.value})}/></label><Error text={err}/><button className="primary" disabled={busy}>{busy?"Please wait…":reg?"Create account":"Sign in"}</button></form><button className="link" onClick={()=>setReg(!reg)}>{reg?"Already have an account? Sign in":"New here? Create an account"}</button></section></main>}
-function Dashboard({go}:{go:(p:string)=>void}){const[d,setD]=useState<any>(),[err,setErr]=useState("");useEffect(()=>{api("/dashboard").then(setD).catch(e=>setErr(e.message))},[]);if(err)return <Error text={err}/>;if(!d)return <div className="loading">Loading your financial overview…</div>;return <><div className="top"><div><h1>Good to see you</h1><p>Your month at a glance.</p></div><button className="primary" onClick={()=>go("add")}><Plus size={17}/>Add expense</button></div><div className="stats">{[["My spending",d.totalSpendingCents],["I'm owed",d.owedCents],["I owe",d.oweCents],["Remaining budget",d.remainingBudgetCents]].map(([n,v]:any)=><article key={n}><small>{n}</small><strong>{money(v)}</strong></article>)}</div><div className="grid"><section className="panel"><h2>Category spending</h2>{Object.keys(d.categoryBreakdown).length?Object.entries(d.categoryBreakdown).map(([n,v]:any)=><div className="bar" key={n}><span>{n}</span><b>{money(v)}</b><i style={{width:`${Math.min(100,v/(d.totalSpendingCents||1)*100)}%`}}/></div>):<Empty text="No spending data for this month."/>}</section><section className="panel"><h2>Recent expenses</h2>{d.recent.length?d.recent.map((e:any)=><div className="row" key={e.id}><div><b>{e.description}</b><small>{e.category.name} · paid by {e.payer.name}</small></div><b>{money(e.amountCents)}</b></div>):<Empty text="No expenses yet. Add your first expense to start tracking."/>}</section></div></>}
-function Groups({go,select}:{go:(p:string)=>void;select:(x:string)=>void}){const[g,setG]=useState<any[]>([]),[name,setName]=useState(""),[code,setCode]=useState(""),[err,setErr]=useState("");const load=()=>api("/groups").then(setG).catch(e=>setErr(e.message));useEffect(()=>{void load()},[]);async function create(e:any){e.preventDefault();try{await api("/groups",{method:"POST",body:JSON.stringify({name})});setName("");load()}catch(x:any){setErr(x.message)}}async function join(e:any){e.preventDefault();try{await api("/groups/join",{method:"POST",body:JSON.stringify({inviteCode:code})});setCode("");load()}catch(x:any){setErr(x.message)}}return <><div className="top"><div><h1>Your groups</h1><p>Create a space for roommates, trips, and teams.</p></div></div><Error text={err}/><div className="grid"><section className="panel"><h2>Create group</h2><form onSubmit={create}><input placeholder="e.g. CSE Project Team" value={name} onChange={e=>setName(e.target.value)} required/><button className="primary">Create group</button></form><h2>Join with invite</h2><form onSubmit={join}><input placeholder="Invite code" value={code} onChange={e=>setCode(e.target.value)} required/><button>Join group</button></form></section><section className="panel"><h2>Groups</h2>{g.length?g.map(x=><button className="group-row" key={x.id} onClick={()=>{select(x.id);go("group")}}><span><b>{x.name}</b><small>{x.members.length} members · {x._count.expenses} expenses</small></span><code>{x.inviteCode}</code></button>):<Empty text="No groups yet. Make one or join with an invite code."/>}</section></div></>}
-function GroupDetail({id,go}:{id:string;go:(p:string)=>void}){const[g,setG]=useState<any>(),[s,setS]=useState<any>(),[err,setErr]=useState("");useEffect(()=>{if(!id)return;api(`/groups/${id}`).then(setG).catch(e=>setErr(e.message));api(`/groups/${id}/settlements`).then(setS).catch(e=>setErr(e.message))},[id]);if(err)return <Error text={err}/>;if(!g)return <div className="loading">Loading group…</div>;return <><div className="top"><div><button className="link" onClick={()=>go("groups")}>← Groups</button><h1>{g.name}</h1><p>Invite code: <code>{g.inviteCode}</code></p></div><button className="primary" onClick={()=>go("add")}><Plus size={17}/>Add expense</button></div><div className="grid"><section className="panel"><h2>Members</h2>{g.members.map((m:any)=><div className="row" key={m.id}><span>{m.user.name}<small>{m.user.email} · {m.role}</small></span></div>)}<p className="hint">Share the invite code with an existing FairSplit account to add them securely.</p></section><section className="panel"><h2>Optimized settlement</h2>{s?.transfers?.length?s.transfers.map((x:any)=><div className="row" key={`${x.from}${x.to}`}><span>{g.members.find((m:any)=>m.userId===x.from)?.user.name} → {g.members.find((m:any)=>m.userId===x.to)?.user.name}</span><b>{money(x.amountCents)}</b></div>):<Empty text="Everyone is settled up."/>}</section></div><section className="panel"><h2>Expenses</h2>{g.expenses.length?g.expenses.map((e:any)=><div className="row" key={e.id}><span><b>{e.description}</b><small>{e.category.name} · paid by {e.payer.name}</small></span><b>{money(e.amountCents)}</b></div>):<Empty text="No group expenses yet."/>}</section></>}
-function Expenses({go}:{go:(p:string)=>void}){const[x,setX]=useState<any[]>([]),[q,setQ]=useState(""),[err,setErr]=useState("");useEffect(()=>{api(`/expenses?search=${encodeURIComponent(q)}`).then(setX).catch(e=>setErr(e.message))},[q]);return <><div className="top"><div><h1>Expenses</h1><p>Every expense you paid or shared.</p></div><button className="primary" onClick={()=>go("add")}><Plus size={17}/>Add expense</button></div><input className="search" placeholder="Search expenses" value={q} onChange={e=>setQ(e.target.value)}/><Error text={err}/><section className="panel">{x.length?x.map(e=><div className="row" key={e.id}><div><b>{e.description}</b><small>{e.category.name} · {new Date(e.date).toLocaleDateString()} · paid by {e.payer.name}</small></div><div><b>{money(e.amountCents)}</b><small>Your share {money(e.participants[0]?.shareCents)}</small></div></div>):<Empty text="No expenses found. Add an expense to begin."/>}</section></>}
-function Budgets(){const[b,setB]=useState<any[]>([]),[cats,setCats]=useState<any[]>([]),[f,setF]=useState({categoryId:"",limit:"",month:new Date().toISOString().slice(0,10)}),[err,setErr]=useState("");const load=()=>api("/budgets").then(setB).catch(e=>setErr(e.message));useEffect(()=>{load();api("/categories").then(c=>{setCats(c);setF(v=>({...v,categoryId:c[0]?.id||""}))}).catch(e=>setErr(e.message))},[]);async function save(e:any){e.preventDefault();try{await api("/budgets",{method:"POST",body:JSON.stringify(f)});setF({...f,limit:""});load()}catch(x:any){setErr(x.message)}}return <><div className="top"><div><h1>Budgets</h1><p>Set monthly limits by category.</p></div></div><section className="panel"><form className="inline-form" onSubmit={save}><select value={f.categoryId} onChange={e=>setF({...f,categoryId:e.target.value})}>{cats.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><input required type="number" min="0.01" step="0.01" placeholder="Monthly budget ₹" value={f.limit} onChange={e=>setF({...f,limit:e.target.value})}/><input required type="month" value={f.month.slice(0,7)} onChange={e=>setF({...f,month:`${e.target.value}-01`})}/><button className="primary">Save budget</button></form><Error text={err}/>{b.length?b.map(x=><div className="budget" key={x.id}><div><b>{x.category.name}</b><span>{money(x.spentCents)} / {money(x.limitCents)}</span></div><div className="track"><i className={x.status.toLowerCase()} style={{width:`${Math.min(100,x.spentCents/x.limitCents*100)}%`}}/></div><small>{x.status==="NORMAL"?"Budget under control":x.status==="WARNING"?"Approaching budget":"Budget exceeded"}</small></div>):<Empty text="No budgets set. Add one above to track category spending."/>}</section></>}
-function Notifications(){const[n,setN]=useState<any[]>([]),[err,setErr]=useState("");useEffect(()=>{api("/notifications").then(setN).catch(e=>setErr(e.message))},[]);return <><h1>Notifications</h1><Error text={err}/><section className="panel">{n.length?n.map(x=><div className="row" key={x.id}><span>{x.message}</span><small>{new Date(x.createdAt).toLocaleDateString()}</small></div>):<Empty text="You're all caught up. Budget reminders appear here."/>}</section><section className="panel"><h2>Receipt scanning</h2><p className="empty">Receipt scanning isn't configured yet. No OCR result will be created without your confirmation.</p></section></>}
-export default function App(){const[ready,setReady]=useState(!!getToken()),[page,setPage]=useState("dashboard"),[dark,setDark]=useState(false),[groupId,setGroupId]=useState("");useEffect(()=>{if(ready)api("/auth/me").catch(()=>{localStorage.removeItem("fairsplit_token");setReady(false)})},[ready]);if(!ready)return <Auth done={()=>setReady(true)}/>;const go=(p:string)=>setPage(p);let content=page==="dashboard"?<Dashboard go={go}/>:page==="groups"?<Groups go={go} select={setGroupId}/>:page==="group"?<GroupDetail id={groupId} go={go}/>:page==="expenses"?<Expenses go={go}/>:page==="add"?<AddExpense go={go} groupId={groupId} select={setGroupId}/>:page==="budgets"?<Budgets/>:<Notifications/>;return <div className={dark?"app dark":"app"}><Nav page={page} setPage={go} logout={()=>{localStorage.removeItem("fairsplit_token");setReady(false)}}/><main className="content"><button className="theme" onClick={()=>setDark(!dark)} aria-label="Toggle dark mode"><Sun size={17}/></button>{content}</main></div>}
+import { useEffect, useState } from "react";
+import { Bell, Home, LogOut, Moon, PiggyBank, Plus, ReceiptIndianRupee, Sun, Users } from "lucide-react";
+import { api, getToken } from "./api";
+import { Avatar, User } from "./ui";
+import AddExpense from "./AddExpense";
+import Auth from "./pages/Auth";
+import Dashboard from "./pages/Dashboard";
+import Groups from "./pages/Groups";
+import GroupDetail from "./pages/GroupDetail";
+import Expenses from "./pages/Expenses";
+import Budgets from "./pages/Budgets";
+import Notifications from "./pages/Notifications";
+
+const NAV = [
+  { id: "dashboard", icon: Home, label: "Home" },
+  { id: "groups", icon: Users, label: "Groups" },
+  { id: "expenses", icon: ReceiptIndianRupee, label: "Expenses" },
+  { id: "budgets", icon: PiggyBank, label: "Budgets" },
+  { id: "notifications", icon: Bell, label: "Alerts" },
+];
+
+const readTheme = () => { try { return localStorage.getItem("fairsplit_theme") === "dark"; } catch { return false; } };
+
+export default function App() {
+  const [ready, setReady] = useState(!!getToken());
+  const [me, setMe] = useState<User>();
+  const [page, setPage] = useState("dashboard");
+  const [groupId, setGroupId] = useState("");
+  const [dark, setDark] = useState(readTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    try { localStorage.setItem("fairsplit_theme", dark ? "dark" : "light"); } catch { /* storage unavailable */ }
+  }, [dark]);
+
+  useEffect(() => {
+    if (!ready) return;
+    api("/auth/me").then(setMe).catch(() => { localStorage.removeItem("fairsplit_token"); setReady(false); });
+  }, [ready]);
+
+  const go = (p: string) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const openGroup = (id: string) => { setGroupId(id); go("group"); };
+  // Reset navigation too, so the next account doesn't land on the previous user's group.
+  const logout = () => { localStorage.removeItem("fairsplit_token"); setMe(undefined); setPage("dashboard"); setGroupId(""); setReady(false); };
+
+  if (!ready) return <Auth done={() => setReady(true)} />;
+
+  const active = page === "group" ? "groups" : page;
+  const content =
+    page === "dashboard" ? <Dashboard me={me} go={go} openGroup={openGroup} /> :
+    page === "groups" ? <Groups openGroup={openGroup} /> :
+    page === "group" ? <GroupDetail id={groupId} me={me} go={go} /> :
+    page === "expenses" ? <Expenses me={me} go={go} /> :
+    page === "add" ? <AddExpense go={go} groupId={groupId} select={setGroupId} /> :
+    page === "budgets" ? <Budgets /> :
+    <Notifications />;
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">Fair<span>Split</span></div>
+        <small className="tagline">split bills, not friendships</small>
+        <button className="btn primary add-side" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
+        <nav>
+          {NAV.map(({ id, icon: Icon, label }) => (
+            <button key={id} className={active === id ? "nav active" : "nav"} onClick={() => go(id)}>
+              <Icon size={19} />{label}
+            </button>
+          ))}
+        </nav>
+        <div className="side-foot">
+          {me && <div className="me"><Avatar name={me.name} /><span><b>{me.name}</b><small>{me.email}</small></span></div>}
+          <div className="side-actions">
+            <button className="icon-btn" onClick={() => setDark(!dark)} aria-label="Toggle dark mode">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+            <button className="icon-btn" onClick={logout} aria-label="Sign out"><LogOut size={18} /></button>
+          </div>
+        </div>
+      </aside>
+
+      <header className="topbar">
+        <div className="brand">Fair<span>Split</span></div>
+        <div className="side-actions">
+          <button className={page === "notifications" ? "icon-btn on" : "icon-btn"} onClick={() => go("notifications")} aria-label="Notifications"><Bell size={18} /></button>
+          <button className="icon-btn" onClick={() => setDark(!dark)} aria-label="Toggle dark mode">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+          <button className="icon-btn" onClick={logout} aria-label="Sign out"><LogOut size={18} /></button>
+        </div>
+      </header>
+
+      <main className="content" key={page}>{content}</main>
+
+      <nav className="bottom-nav" aria-label="Main">
+        {NAV.slice(0, 2).map(({ id, icon: Icon, label }) => (
+          <button key={id} className={active === id ? "active" : ""} onClick={() => go(id)}><Icon size={21} /><span>{label}</span></button>
+        ))}
+        <button className="fab" onClick={() => go("add")} aria-label="Add expense"><Plus size={26} /></button>
+        {NAV.slice(2, 4).map(({ id, icon: Icon, label }) => (
+          <button key={id} className={active === id ? "active" : ""} onClick={() => go(id)}><Icon size={21} /><span>{label}</span></button>
+        ))}
+      </nav>
+    </div>
+  );
+}
