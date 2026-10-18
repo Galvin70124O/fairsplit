@@ -12,14 +12,14 @@ import Budgets from "./pages/Budgets";
 import Notifications from "./pages/Notifications";
 
 const NAV = [
-  { id: "dashboard", icon: Home, label: "Home" },
+  { id: "dashboard", icon: Home, label: "Overview" },
   { id: "groups", icon: Users, label: "Groups" },
   { id: "expenses", icon: ReceiptIndianRupee, label: "Expenses" },
   { id: "budgets", icon: PiggyBank, label: "Budgets" },
-  { id: "notifications", icon: Bell, label: "Alerts" },
+  { id: "notifications", icon: Bell, label: "Notifications" },
 ];
 
-const readTheme = () => { try { return localStorage.getItem("fairsplit_theme") === "dark"; } catch { return false; } };
+const readTheme = () => { try { return localStorage.getItem("fairsplit_theme_v2") !== "light"; } catch { return true; } };
 
 export default function App() {
   const [ready, setReady] = useState(!!getToken());
@@ -30,7 +30,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    try { localStorage.setItem("fairsplit_theme", dark ? "dark" : "light"); } catch { /* storage unavailable */ }
+    try { localStorage.setItem("fairsplit_theme_v2", dark ? "dark" : "light"); } catch { /* storage unavailable */ }
   }, [dark]);
 
   useEffect(() => {
@@ -58,8 +58,7 @@ export default function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">Fair<span>Split</span></div>
-        <small className="tagline">split bills, not friendships</small>
+        <div className="brand"><span className="logo-mark">F</span>FairSplit</div>
         <button className="btn primary add-side" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
         <nav>
           {NAV.map(({ id, icon: Icon, label }) => (
@@ -78,7 +77,7 @@ export default function App() {
       </aside>
 
       <header className="topbar">
-        <div className="brand">Fair<span>Split</span></div>
+        <div className="brand"><span className="logo-mark">F</span>FairSplit</div>
         <div className="side-actions">
           <button className={page === "notifications" ? "icon-btn on" : "icon-btn"} onClick={() => go("notifications")} aria-label="Notifications"><Bell size={18} /></button>
           <button className="icon-btn" onClick={() => setDark(!dark)} aria-label="Toggle dark mode">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>

@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { ArrowRight, ShieldCheck, Zap, Users } from "lucide-react";
 import { api } from "../api";
 import { ErrorText } from "../ui";
 
@@ -26,45 +27,45 @@ export default function Auth({ done }: { done: () => void }) {
   return (
     <main className="auth">
       <section className="auth-hero" aria-hidden="true">
-        <div className="brand big">Fair<span>Split</span></div>
-        <h2>Split bills.<br />Not friendships.</h2>
-        <p>Rent, mess fees, midnight Maggi runs. FairSplit keeps hostel money simple and fair.</p>
-        <div className="floaties">
-          <span style={{ ["--d" as any]: "0s" }}>🍕</span>
-          <span style={{ ["--d" as any]: ".6s" }}>🛺</span>
-          <span style={{ ["--d" as any]: "1.2s" }}>🏠</span>
-          <span style={{ ["--d" as any]: "1.8s" }}>🎬</span>
-          <span style={{ ["--d" as any]: "2.4s" }}>💡</span>
+        <div className="brand"><span className="logo-mark">F</span>FairSplit</div>
+        <div>
+          <h2>Shared expenses,<br /><span className="accent-text">settled.</span></h2>
+          <p>Track what your room, trip or project team spends, split it any way you like, and settle with the fewest payments.</p>
         </div>
-        <div className="hero-card">
-          <b>Room 214 · Pizza night</b>
-          <div><span>Arjun → Priya</span><b>₹180</b></div>
-          <div><span>Rahul → Priya</span><b>₹180</b></div>
-          <small>✨ settled in 2 taps</small>
+        <div className="preview-card">
+          <small>NET BALANCE</small>
+          <strong className="num pos">+₹1,240.00</strong>
+          <div className="preview-row"><span>Rahul → you</span><b className="num">₹620.00</b></div>
+          <div className="preview-row"><span>Sneha → you</span><b className="num">₹620.00</b></div>
         </div>
+        <ul className="auth-points">
+          <li><Zap size={16} /> Four split modes, exact to the paisa</li>
+          <li><Users size={16} /> Fewest transfers to settle a group</li>
+          <li><ShieldCheck size={16} /> Budgets that warn you at 80%</li>
+        </ul>
       </section>
 
       <section className="auth-card">
-        <div className="brand mobile-only">Fair<span>Split</span></div>
-        <h1>{reg ? "Join the squad 🎉" : "Welcome back 👋"}</h1>
-        <p className="muted">{reg ? "Create an account to start splitting." : "Sign in to see who owes what."}</p>
+        <div className="brand mobile-only"><span className="logo-mark">F</span>FairSplit</div>
+        <h1>{reg ? "Create your account" : "Welcome back"}</h1>
+        <p className="muted">{reg ? "Start splitting in under a minute." : "Sign in to see your balances."}</p>
         <form onSubmit={submit}>
           {reg && (
             <label>Name
-              <input required minLength={2} placeholder="Your name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+              <input required minLength={2} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
             </label>
           )}
           <label>Email
-            <input required type="email" placeholder="you@college.edu" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
+            <input required type="email" autoComplete="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} />
           </label>
           <label>Password
-            <input required type="password" minLength={8} placeholder="At least 8 characters" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} />
+            <input required type="password" minLength={8} autoComplete={reg ? "new-password" : "current-password"} value={f.password} onChange={e => setF({ ...f, password: e.target.value })} />
           </label>
           <ErrorText text={err} />
-          <button className="btn primary block" disabled={busy}>{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
+          <button className="btn primary block" disabled={busy}>{busy ? "Please wait…" : reg ? "Create account" : "Sign in"} {!busy && <ArrowRight size={16} />}</button>
         </form>
         <button className="link" onClick={() => setReg(!reg)}>
-          {reg ? "Already have an account? Sign in" : "New here? Create an account"}
+          {reg ? "Already have an account? Sign in" : "New to FairSplit? Create an account"}
         </button>
       </section>
     </main>

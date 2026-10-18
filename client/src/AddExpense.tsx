@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import { Avatar, PageHead, catEmoji } from "./ui";
+import { Avatar, CatIcon, PageHead } from "./ui";
 import { evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
 type Person = { id: string; name: string; email?: string };
@@ -142,10 +142,10 @@ export default function AddExpense({ go, groupId, select }: Props) {
 
   return (
     <>
-      <PageHead title="Add expense ✍️" sub="Split now, settle later." />
+      <PageHead title="Add expense" sub="Split it now, settle up later." />
       <section className="card form">
         <form onSubmit={submit}>
-          <label>
+          <label className="full">
             Description
             <input required value={f.description} onChange={e => setF({ ...f, description: e.target.value })} />
           </label>
@@ -165,12 +165,12 @@ export default function AddExpense({ go, groupId, select }: Props) {
                 <button type="button" role="radio" aria-checked={f.categoryId === c.id} key={c.id}
                   className={f.categoryId === c.id ? "cat-chip on" : "cat-chip"}
                   onClick={() => setF({ ...f, categoryId: c.id })}>
-                  <span>{catEmoji(c.name)}</span>{c.name}
+                  <CatIcon name={c.name} size={15} />{c.name}
                 </button>
               ))}
             </div>
           </div>
-          <label>
+          <label className={isGroup ? undefined : "full"}>
             Group
             <select value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })}>
               <option value="">Personal expense</option>
@@ -259,7 +259,7 @@ export default function AddExpense({ go, groupId, select }: Props) {
         </form>
         {afford && myShare > 0 && (
           <p className="hint budget-hint">
-            🎯 Your share ({money(myShare)}) uses{" "}
+            Your share ({money(myShare)}) uses{" "}
             <b>{afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than 100%"}</b>{" "}
             of your remaining budget. Left after this: <b>{money(afford.remainingCents - myShare)}</b>.
           </p>

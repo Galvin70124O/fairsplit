@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus, Receipt, Search } from "lucide-react";
 import { api } from "../api";
 import { CatBubble, Empty, ErrorText, PageHead, User, money, shortDate } from "../ui";
 
@@ -14,7 +14,7 @@ export default function Expenses({ me, go }: { me?: User; go: (p: string) => voi
 
   return (
     <>
-      <PageHead title="Expenses 🧾" sub="Everything you paid for or shared.">
+      <PageHead title="Expenses" sub="Everything you paid for or shared.">
         <button className="btn primary" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
       </PageHead>
       <label className="search"><Search size={18} /><input placeholder="Search expenses…" value={q} onChange={e => setQ(e.target.value)} /></label>
@@ -33,14 +33,14 @@ export default function Expenses({ me, go }: { me?: User; go: (p: string) => voi
                     <small>{e.category.name} · {shortDate(e.date)} · {e.payer.id === me?.id ? "you paid" : `${e.payer.name} paid`}{e.group ? ` · ${e.group.name}` : ""}</small>
                   </div>
                   <div className="item-amt">
-                    <b>{money(e.amountCents)}</b>
+                    <b className="num">{money(e.amountCents)}</b>
                     <small>your share {money(mine)}</small>
                   </div>
                 </li>
               );
             })}
           </ul>
-        ) : <Empty emoji="🔍" title={q ? "No matches" : "No expenses yet"} text={q ? "Try a different word." : "Add one to start tracking."} />}
+        ) : <Empty icon={q ? <Search size={20} /> : <Receipt size={20} />} title={q ? "No matches" : "No expenses yet"} text={q ? "Try a different word." : "Add one to start tracking."} />}
       </section>
     </>
   );

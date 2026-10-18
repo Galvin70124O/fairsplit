@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Copy, Plus } from "lucide-react";
+import { ArrowRight, Check, Copy, Plus, Receipt, Users } from "lucide-react";
 import { api } from "../api";
 import { Avatar, AvatarStack, CatBubble, Empty, ErrorText, Loading, PageHead, User, money, shortDate } from "../ui";
 
@@ -16,7 +16,7 @@ export default function GroupDetail({ id, me, go }: { id: string; me?: User; go:
     api(`/groups/${id}/settlements`).then(setS).catch(e => setErr(e.message));
   }, [id]);
 
-  if (!id) return <Empty emoji="🤔" title="No group selected" action={<button className="btn" onClick={() => go("groups")}>Back to groups</button>} />;
+  if (!id) return <Empty icon={<Users size={20} />} title="No group selected" action={<button className="btn" onClick={() => go("groups")}>Back to groups</button>} />;
   if (err) return <ErrorText text={err} />;
   if (!g) return <Loading text="Loading group…" />;
 
@@ -32,14 +32,14 @@ export default function GroupDetail({ id, me, go }: { id: string; me?: User; go:
   return (
     <>
       <button className="link back" onClick={() => go("groups")}>← All groups</button>
-      <PageHead title={<>🏠 {g.name}</>}
+      <PageHead title={g.name}
         sub={<span className="sub-row"><AvatarStack names={g.members.map((m: any) => m.user.name)} /> {g.members.length} members · {money(total)} spent together</span>}>
         <button className="btn primary" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
       </PageHead>
 
       <div className="grid">
         <section className="card">
-          <div className="card-head"><h2>Settle up 🤝</h2><small>fewest payments</small></div>
+          <div className="card-head"><h2>Settle up</h2><small>Fewest payments</small></div>
           {transfers.length ? (
             <ul className="transfers">
               {transfers.map(t => {
@@ -51,17 +51,17 @@ export default function GroupDetail({ id, me, go }: { id: string; me?: User; go:
                       <b>{mineOut ? "You" : nameOf(t.from)}</b> <ArrowRight size={14} /> <b>{mineIn ? "you" : nameOf(t.to)}</b>
                     </span>
                     <Avatar name={nameOf(t.to)} />
-                    <strong>{money(t.amountCents)}</strong>
+                    <strong className="num">{money(t.amountCents)}</strong>
                   </li>
                 );
               })}
             </ul>
-          ) : <Empty emoji="🎉" title="All settled up!" text="Nobody owes anybody. Love to see it." />}
+          ) : <Empty icon={<Check size={20} />} title="All settled up" text="Nobody in this group owes anything." />}
         </section>
 
         <section className="card">
           <div className="card-head"><h2>Members</h2>
-            <button className="chip-btn" onClick={copy} title="Copy invite code"><Copy size={14} /> {copied ? "Copied!" : g.inviteCode}</button>
+            <button className="chip-btn" onClick={copy} title="Copy invite code"><Copy size={14} /> {copied ? "Copied" : g.inviteCode}</button>
           </div>
           <ul className="list">
             {g.members.map((m: any) => {
@@ -71,7 +71,7 @@ export default function GroupDetail({ id, me, go }: { id: string; me?: User; go:
                   <Avatar name={m.user.name} />
                   <div className="item-main">
                     <b>{m.user.name}{m.userId === me?.id ? " (you)" : ""}</b>
-                    <small>{m.role === "OWNER" ? "👑 Owner" : "Member"}</small>
+                    <small>{m.role === "OWNER" ? "Owner" : "Member"}</small>
                   </div>
                   <span className={`pill ${b > 0 ? "good" : b < 0 ? "bad" : ""}`}>
                     {b > 0 ? `gets ${money(b)}` : b < 0 ? `owes ${money(-b)}` : "settled"}
@@ -101,13 +101,13 @@ export default function GroupDetail({ id, me, go }: { id: string; me?: User; go:
                   </div>
                   <div className="item-amt">
                     <small>{delta > 0 ? "you lent" : delta < 0 ? "you borrowed" : "not involved"}</small>
-                    <b className={delta > 0 ? "pos" : delta < 0 ? "neg" : ""}>{delta ? money(Math.abs(delta)) : "—"}</b>
+                    <b className={`num ${delta > 0 ? "pos" : delta < 0 ? "neg" : ""}`}>{delta ? money(Math.abs(delta)) : "—"}</b>
                   </div>
                 </li>
               );
             })}
           </ul>
-        ) : <Empty emoji="🧾" title="No expenses yet" text="Add the first one and FairSplit does the maths."
+        ) : <Empty icon={<Receipt size={20} />} title="No expenses yet" text="Add the first one and FairSplit works out who owes whom."
             action={<button className="btn primary" onClick={() => go("add")}><Plus size={16} /> Add expense</button>} />}
       </section>
     </>

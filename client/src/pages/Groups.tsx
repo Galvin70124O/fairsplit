@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Plus, Ticket, Users } from "lucide-react";
 import { api } from "../api";
 import { AvatarStack, Empty, ErrorText, PageHead } from "../ui";
 
@@ -23,7 +24,7 @@ export default function Groups({ openGroup }: { openGroup: (id: string) => void 
 
   return (
     <>
-      <PageHead title="Groups 👯" sub="Rooms, trips, project teams: anything you split with." />
+      <PageHead title="Groups" sub="Rooms, trips and project teams you split costs with." />
       <ErrorText text={err} />
       <div className="grid wide-left">
         <section className="card">
@@ -32,25 +33,25 @@ export default function Groups({ openGroup }: { openGroup: (id: string) => void 
             <div className="group-tiles">
               {g.map(x => (
                 <button className="group-tile" key={x.id} onClick={() => openGroup(x.id)}>
-                  <span className="group-emoji">🏠</span>
+                  <span className="cat-bubble"><Users size={18} /></span>
                   <b>{x.name}</b>
                   <small>{x.members.length} members · {x._count.expenses} expenses</small>
                   <AvatarStack names={x.members.map((m: any) => m.user.name)} />
                 </button>
               ))}
             </div>
-          ) : <Empty emoji="👯" title="No groups yet" text="Create one, or join with a friend's invite code." />}
+          ) : <Empty icon={<Users size={20} />} title="No groups yet" text="Create one, or join with a friend's invite code." />}
         </section>
         <div className="stack">
           <section className="card">
-            <h2>✨ New group</h2>
+            <h2><Plus size={16} /> New group</h2>
             <form className="row-form" onSubmit={create}>
-              <input placeholder="e.g. Room 214" value={name} onChange={e => setName(e.target.value)} required minLength={2} />
+              <input placeholder="Group name, e.g. Room 214" value={name} onChange={e => setName(e.target.value)} required minLength={2} />
               <button className="btn primary">Create</button>
             </form>
           </section>
           <section className="card">
-            <h2>🎟️ Join with a code</h2>
+            <h2><Ticket size={16} /> Join with a code</h2>
             <form className="row-form" onSubmit={join}>
               <input placeholder="Invite code" value={code} onChange={e => setCode(e.target.value)} required />
               <button className="btn">Join</button>

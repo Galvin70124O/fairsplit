@@ -1,5 +1,6 @@
-/** Shared building blocks for the playful FairSplit UI. */
+/** Shared building blocks for the FairSplit UI. */
 import { ReactNode } from "react";
+import { BookOpen, Bus, Clapperboard, House, Lightbulb, LucideIcon, UtensilsCrossed, Wallet } from "lucide-react";
 
 export type User = { id: string; name: string; email: string };
 
@@ -8,26 +9,29 @@ export const money = (paise = 0) =>
 
 export const firstName = (name = "") => name.split(" ")[0] || name;
 
-/** Each category keeps one emoji and one colour slot everywhere in the app. */
-const CATEGORY: Record<string, { emoji: string; slot: number }> = {
-  Entertainment: { emoji: "🎬", slot: 1 },
-  Food: { emoji: "🍕", slot: 2 },
-  Projects: { emoji: "📚", slot: 3 },
-  Rent: { emoji: "🏠", slot: 4 },
-  Transport: { emoji: "🛺", slot: 5 },
-  Utilities: { emoji: "💡", slot: 6 },
+/** Each category keeps one icon and one colour slot everywhere in the app. */
+const CATEGORY: Record<string, { icon: LucideIcon; slot: number }> = {
+  Entertainment: { icon: Clapperboard, slot: 1 },
+  Food: { icon: UtensilsCrossed, slot: 2 },
+  Projects: { icon: BookOpen, slot: 3 },
+  Rent: { icon: House, slot: 4 },
+  Transport: { icon: Bus, slot: 5 },
+  Utilities: { icon: Lightbulb, slot: 6 },
 };
-export const catEmoji = (name?: string) => CATEGORY[name ?? ""]?.emoji ?? "💸";
 export const catColor = (name?: string) => `var(--series-${CATEGORY[name ?? ""]?.slot ?? 7})`;
+export function CatIcon({ name, size = 16 }: { name?: string; size?: number }) {
+  const Icon = CATEGORY[name ?? ""]?.icon ?? Wallet;
+  return <Icon size={size} strokeWidth={2} />;
+}
 
-const AVATAR_COLORS = ["#ff8a65", "#7c5cff", "#26c6a6", "#ffb300", "#ef5da8", "#42a5f5", "#9ccc65"];
+const AVATAR_COLORS = ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#ec4899", "#06b6d4", "#64748b"];
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-export function Avatar({ name, size = 34 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   const initials = name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
   return (
     <span className="avatar" title={name}
-      style={{ width: size, height: size, fontSize: size * 0.4, background: AVATAR_COLORS[hash(name) % AVATAR_COLORS.length] }}>
+      style={{ width: size, height: size, fontSize: size * 0.38, ["--a" as any]: AVATAR_COLORS[hash(name) % AVATAR_COLORS.length] }}>
       {initials}
     </span>
   );
@@ -36,22 +40,22 @@ export function Avatar({ name, size = 34 }: { name: string; size?: number }) {
 export function AvatarStack({ names, max = 4 }: { names: string[]; max?: number }) {
   return (
     <span className="avatar-stack">
-      {names.slice(0, max).map(n => <Avatar key={n} name={n} size={28} />)}
+      {names.slice(0, max).map(n => <Avatar key={n} name={n} size={26} />)}
       {names.length > max && <span className="avatar more">+{names.length - max}</span>}
     </span>
   );
 }
 
 export function CatBubble({ name }: { name?: string }) {
-  return <span className="cat-bubble" style={{ ["--c" as any]: catColor(name) }}>{catEmoji(name)}</span>;
+  return <span className="cat-bubble" style={{ ["--c" as any]: catColor(name) }}><CatIcon name={name} size={18} /></span>;
 }
 
-export const ErrorText = ({ text }: { text: string }) => (text ? <p className="error">⚠️ {text}</p> : null);
+export const ErrorText = ({ text }: { text: string }) => (text ? <p className="error">{text}</p> : null);
 
-export function Empty({ emoji, title, text, action }: { emoji: string; title: string; text?: string; action?: ReactNode }) {
+export function Empty({ icon, title, text, action }: { icon: ReactNode; title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      <span className="empty-emoji">{emoji}</span>
+      <span className="empty-icon">{icon}</span>
       <b>{title}</b>
       {text && <p>{text}</p>}
       {action}

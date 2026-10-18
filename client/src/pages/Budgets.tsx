@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Target } from "lucide-react";
 import { api } from "../api";
 import { CatBubble, Empty, ErrorText, PageHead, money } from "../ui";
 
@@ -21,7 +22,7 @@ export default function Budgets() {
 
   return (
     <>
-      <PageHead title="Budgets 🎯" sub="Set a monthly limit per category. We'll nudge you at 80%." />
+      <PageHead title="Budgets" sub="Monthly limits per category. You'll get a warning at 80%." />
       <section className="card">
         <form className="budget-form" onSubmit={save}>
           <select value={f.categoryId} onChange={e => setF({ ...f, categoryId: e.target.value })}>
@@ -36,20 +37,20 @@ export default function Budgets() {
           <ul className="budgets">
             {b.map(x => {
               const pct = Math.min(100, (x.spentCents / x.limitCents) * 100);
-              const label = x.status === "NORMAL" ? "✅ On track" : x.status === "WARNING" ? "⚠️ Getting close" : "🚨 Over budget";
+              const label = x.status === "NORMAL" ? "On track" : x.status === "WARNING" ? "Approaching limit" : "Over budget";
               return (
                 <li key={x.id}>
                   <CatBubble name={x.category.name} />
                   <div className="budget-main">
                     <div className="budget-top"><b>{x.category.name}</b><span>{money(x.spentCents)} / {money(x.limitCents)}</span></div>
                     <div className="track"><i className={x.status.toLowerCase()} style={{ width: `${pct}%` }} /></div>
-                    <small>{label}</small>
+                    <small className={`status ${x.status.toLowerCase()}`}>{label}</small>
                   </div>
                 </li>
               );
             })}
           </ul>
-        ) : <Empty emoji="🎯" title="No budgets yet" text="Add one above to keep spending in check." />}
+        ) : <Empty icon={<Target size={20} />} title="No budgets yet" text="Add one above to keep spending in check." />}
       </section>
     </>
   );
