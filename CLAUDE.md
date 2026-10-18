@@ -13,6 +13,7 @@ Budget-aware expense manager for hostel students (college project).
 - Start: `npm run dev` (runs server and client together via concurrently).
 - Tests: `npm test` (Vitest, run from `server/`; covers `server/src/lib/*.test.ts` and `client/src/split.test.ts`).
 - Build: `npm run build`.
+- Demo data: `npm run db:demo` (after `npm run db:seed`) runs `prisma/demo-seed.ts`. It is idempotent (stable `demo-…` ids, upserts) and fails if any group's balances don't sum to zero. Demo logins, all with password `password123`: galvin@, charan@, harish@, arjun@, priya@, rahul@, sneha@example.com. Galvin is in every group.
 
 ## Status
 - Done: auth, groups (create/join by invite/owner removal/optimized transfers), expenses with equal/exact/percentage/shares/custom splits, dashboard, budget usage, categories, notifications; React UI with light/dark theme.
@@ -26,7 +27,7 @@ Budget-aware expense manager for hostel students (college project).
 - Done (2026-10-18): dashboard forecast. `GET /api/dashboard/trend` returns 6 UTC months of my share plus `forecastMonth()` (`server/src/lib/forecast.ts`): daily pace, blended with the 3-month average before day 7. It is shown as a recharts column chart (`client/src/TrendChart.tsx`).
 - Done (2026-10-18): polish. Reusable `Modal` (Esc, focus trap, bottom sheet on phones), toasts (`client/src/toast.tsx`), skeleton loaders, `:focus-visible` ring.
 - Fixed (2026-10-18): Express 4 ignored rejected promises, so any thrown error in an async route crashed the API. All routers use `createRouter()` (`server/src/lib/router.ts`), and `HttpError` sets the response status.
-- Test data (2026-10-18): all "TEST" expenses were deleted through the API. A one-off script then removed the "TEST Settle-up" group (2 memberships, 2 settlements) and the 6 test settlement notifications. The DB now holds only the seed data: CSE Project Team with "Project supplies".
+- Demo data (2026-10-19): the Neon DB holds the demo dataset. Room 214 has 6 months of rent, mess, utilities and casual expenses, 12 confirmed UPI payments and 1 pending payment to Galvin. Goa Trip – Sept is fully settled. CSE Project Team has project costs. Galvin's October budgets show Food at 85% and Entertainment over. A separate user `galvin@gmail.com` (not demo data) also exists.
 - Partial: recurring-expense management has schema/API groundwork but no UI. Groups can't be deleted yet.
 - Not started: recurring-expense scheduler (worker/cron), real OCR for receipts (returns "not configured"), real AI provider (data-based fallback only).
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.

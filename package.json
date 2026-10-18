@@ -12,7 +12,8 @@
     "test": "npm run test -w server",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:demo": "tsx prisma/demo-seed.ts"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
