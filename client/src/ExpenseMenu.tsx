@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { api } from "./api";
 import { ErrorText, Modal, money } from "./ui";
+import { useToast } from "./toast";
 
 type Props = {
   expense: { id: string; description: string; amountCents: number; payer: { id: string }; group?: { ownerId?: string } | null };
@@ -19,6 +20,7 @@ export default function ExpenseMenu({ expense, meId, ownerId, onEdit, onDeleted 
   const [deleting, setDeleting] = useState(false);
   const [err, setErr] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (!open) return;
@@ -35,7 +37,7 @@ export default function ExpenseMenu({ expense, meId, ownerId, onEdit, onDeleted 
   async function remove() {
     setDeleting(true);
     setErr("");
-    try { await api(`/expenses/${expense.id}`, { method: "DELETE" }); setConfirming(false); onDeleted(); }
+    try { await api(`/expenses/${expense.id}`, { method: "DELETE" }); setConfirming(false); toast(`Deleted ${expense.description}`); onDeleted(); }
     catch (e: any) { setErr(e.message); }
     finally { setDeleting(false); }
   }

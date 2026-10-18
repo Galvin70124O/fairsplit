@@ -2,7 +2,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { ArrowRight, Banknote, Check, Clock, Copy, Plus, Receipt, Smartphone, Users, X } from "lucide-react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
-import { Avatar, AvatarStack, CatBubble, Empty, ErrorText, Loading, Modal, PageHead, User, money, shortDate } from "../ui";
+import { Avatar, AvatarStack, CatBubble, Empty, ErrorText, Loading, Modal, PageHead, SkeletonRows, User, money, shortDate } from "../ui";
+import { useToast } from "../toast";
 
 type Person = { id: string; name: string };
 type Payment = {
@@ -20,7 +21,8 @@ const STATUS: Record<Payment["status"], { label: string; tone: string }> = {
 export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
   const [g, setG] = useState<any>();
   const [s, setS] = useState<{ balances: Record<string, number>; transfers: Transfer[]; pending: Payment[] }>();
-  const [history, setHistory] = useState<Payment[]>([]);
+  const [history, setHistory] = useState<Payment[]>();
+  const toast = useToast();
   const [err, setErr] = useState("");
   const [actionErr, setActionErr] = useState("");
   const [busy, setBusy] = useState("");
@@ -52,11 +54,11 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
   const pending = s?.pending ?? [];
   const total = g.expenses.reduce((a: number, e: any) => a + e.amountCents, 0);
 
-  async function act(key: string, path: string, method = "POST") {
+  async function act(key: string, path: string, done: string, method = "POST") {
     setBusy(key);
     setActionErr("");
-    try { await api(path, { method }); await loadMoney(); }
-    catch (e: any) { setActionErr(e.message); }
+    try { await api(path, { method }); toast(done); await loadMoney(); }
+    catch (e: any) { setActionErr(e.message); toast(e.message, "error"); }
     finally { setBusy(""); }
   }
 
@@ -75,7 +77,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
       <div className="grid">
         <section className="card">
           <div className="card-head"><h2>Settle up</h2><small>Fewest payments</small></div>
-          {transfers.length ? (
+          {!s ? <SkeletonRows rows={2} /> : transfers.length ? (
             <ul className="transfers">
               {transfers.map(t => {
                 const mineOut = t.from === me?.id, mineIn = t.to === me?.id;
@@ -108,16 +110,16 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                       </div>
                       {toMe && (
                         <div className="row-actions">
-                          <button className="btn sm" disabled={!!busy} onClick={() => act(p.id + "r", `/settlements/${p.id}/reject`)} aria-label="Reject payment">
+                          <button className="btn sm" disabled={!!busy} onClick={() => act(p.id + "r", `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)} aria-label="Reject payment">
                             <X size={14} /> Reject
                           </button>
-                          <button className="btn sm primary" disabled={!!busy} onClick={() => act(p.id + "c", `/settlements/${p.id}/confirm`)}>
+                          <button className="btn sm primary" disabled={!!busy} onClick={() => act(p.id + "c", `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`)}>
                             <Check size={14} /> {busy === p.id + "c" ? "Confirming…" : "Confirm"}
                           </button>
                         </div>
                       )}
                       {fromMe && (
-                        <button className="btn sm" disabled={!!busy} onClick={() => act(p.id + "d", `/settlements/${p.id}`, "DELETE")}>
+                        <button className="btn sm" disabled={!!busy} onClick={() => act(p.id + "d", `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>
                           {busy === p.id + "d" ? "Cancelling…" : "Cancel"}
                         </button>
                       )}
@@ -184,8 +186,8 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
       </section>
 
       <section className="card">
-        <div className="card-head"><h2>Payments</h2><small>{history.length} recorded</small></div>
-        {history.length ? (
+        <div className="card-head"><h2>Payments</h2>{history && <small>{history.length} recorded</small>}</div>
+        {!history ? <SkeletonRows rows={2} /> : history.length ? (
           <ul className="list">
             {history.map(p => (
               <li key={p.id} className="item">
@@ -206,7 +208,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
 
       {paying && (
         <PayModal transfer={paying} receiverName={nameOf(paying.to)} groupId={id}
-          onClose={() => setPaying(undefined)} onPaid={() => { setPaying(undefined); loadMoney(); }} />
+          onClose={() => setPaying(undefined)} onPaid={() => { toast(`Marked ${nameOf(paying.to)} as paid. Waiting for them to confirm.`); setPaying(undefined); loadMoney(); }} />
       )}
     </>
   );

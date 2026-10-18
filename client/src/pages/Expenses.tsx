@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { Plus, Receipt, Search } from "lucide-react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
-import { CatBubble, Empty, ErrorText, PageHead, User, money, shortDate } from "../ui";
+import { CatBubble, Empty, ErrorText, PageHead, SkeletonRows, User, money, shortDate } from "../ui";
 
 export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
-  const [x, setX] = useState<any[]>([]);
+  const [x, setX] = useState<any[]>();
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
   const load = () => api(`/expenses?search=${encodeURIComponent(q)}`).then(setX).catch(e => setErr(e.message));
@@ -22,7 +22,7 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
       <label className="search"><Search size={18} /><input placeholder="Search expenses…" value={q} onChange={e => setQ(e.target.value)} /></label>
       <ErrorText text={err} />
       <section className="card">
-        {x.length ? (
+        {!x ? <SkeletonRows rows={5} /> : x.length ? (
           <ul className="list">
             {x.map(e => {
               // Show the signed-in user's own share, not whoever happens to be listed first.

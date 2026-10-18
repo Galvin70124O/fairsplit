@@ -64,9 +64,45 @@ export function Empty({ icon, title, text, action }: { icon: ReactNode; title: s
   );
 }
 
-export const Loading = ({ text }: { text: string }) => (
-  <div className="loading"><span className="spinner" />{text}</div>
+/** Placeholder block shaped like the content that is loading. */
+export const Skeleton = ({ w = "100%", h = 12, r = 6 }: { w?: number | string; h?: number; r?: number }) => (
+  <span className="skel" style={{ width: w, height: h, borderRadius: r }} />
 );
+
+/** Skeleton for list rows: icon, two text lines, an amount. */
+export function SkeletonRows({ rows = 4 }: { rows?: number }) {
+  return (
+    <ul className="list" aria-hidden="true">
+      {Array.from({ length: rows }, (_, i) => (
+        <li key={i} className="item">
+          <Skeleton w={38} h={38} r={10} />
+          <div className="item-main skel-lines"><Skeleton w={`${60 - i * 7}%`} /><Skeleton w="35%" h={10} /></div>
+          <Skeleton w={64} h={14} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Whole-page skeleton. `dashboard` mirrors the overview layout; `page` is a heading plus list cards. */
+export function Loading({ text, variant = "page" }: { text: string; variant?: "dashboard" | "page" }) {
+  return (
+    <div role="status" aria-label={text} aria-busy="true" className="skel-page">
+      <div className="page-head"><div className="skel-lines"><Skeleton w={110} h={11} /><Skeleton w={260} h={24} r={8} /></div></div>
+      {variant === "dashboard" ? (
+        <>
+          <div className="balance-card"><div className="skel-lines"><Skeleton w={90} h={10} /><Skeleton w={200} h={40} r={8} /><Skeleton w={220} /></div>
+            <div className="skel-lines"><Skeleton h={58} r={12} /><Skeleton h={58} r={12} /></div></div>
+          <div className="stats">{[0, 1, 2].map(i => <div key={i} className="stat skel-lines"><Skeleton w={30} h={30} r={8} /><Skeleton w="60%" h={10} /><Skeleton w="45%" h={20} /></div>)}</div>
+          <div className="card"><Skeleton h={200} r={10} /></div>
+        </>
+      ) : (
+        <div className="grid">{[0, 1].map(i => <section key={i} className="card"><Skeleton w={120} h={14} /><SkeletonRows rows={3} /></section>)}</div>
+      )}
+      <section className="card"><SkeletonRows rows={4} /></section>
+    </div>
+  );
+}
 
 export function PageHead({ title, sub, children }: { title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (

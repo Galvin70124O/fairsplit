@@ -1,10 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Plus, Ticket, Users } from "lucide-react";
 import { api } from "../api";
-import { AvatarStack, Empty, ErrorText, PageHead } from "../ui";
+import { AvatarStack, Empty, ErrorText, PageHead, SkeletonRows } from "../ui";
+import { useToast } from "../toast";
 
 export default function Groups({ openGroup }: { openGroup: (id: string) => void }) {
-  const [g, setG] = useState<any[]>([]);
+  const [g, setG] = useState<any[]>();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
@@ -13,12 +15,12 @@ export default function Groups({ openGroup }: { openGroup: (id: string) => void 
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    try { await api("/groups", { method: "POST", body: JSON.stringify({ name }) }); setName(""); load(); }
+    try { await api("/groups", { method: "POST", body: JSON.stringify({ name }) }); toast(`Created ${name}`); setName(""); load(); }
     catch (x: any) { setErr(x.message); }
   }
   async function join(e: FormEvent) {
     e.preventDefault();
-    try { await api("/groups/join", { method: "POST", body: JSON.stringify({ inviteCode: code.trim() }) }); setCode(""); load(); }
+    try { const joined = await api("/groups/join", { method: "POST", body: JSON.stringify({ inviteCode: code.trim() }) }); toast(`Joined ${joined.name}`); setCode(""); load(); }
     catch (x: any) { setErr(x.message); }
   }
 
@@ -29,7 +31,7 @@ export default function Groups({ openGroup }: { openGroup: (id: string) => void 
       <div className="grid wide-left">
         <section className="card">
           <div className="card-head"><h2>Your groups</h2></div>
-          {g.length ? (
+          {!g ? <SkeletonRows rows={2} /> : g.length ? (
             <div className="group-tiles">
               {g.map(x => (
                 <button className="group-tile" key={x.id} onClick={() => openGroup(x.id)}>

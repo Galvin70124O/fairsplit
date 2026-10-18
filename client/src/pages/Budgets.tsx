@@ -1,10 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Target } from "lucide-react";
 import { api } from "../api";
-import { CatBubble, Empty, ErrorText, PageHead, money } from "../ui";
+import { CatBubble, Empty, ErrorText, PageHead, SkeletonRows, money } from "../ui";
+import { useToast } from "../toast";
 
 export default function Budgets() {
-  const [b, setB] = useState<any[]>([]);
+  const [b, setB] = useState<any[]>();
+  const toast = useToast();
   const [cats, setCats] = useState<any[]>([]);
   const [f, setF] = useState({ categoryId: "", limit: "", month: new Date().toISOString().slice(0, 10) });
   const [err, setErr] = useState("");
@@ -16,7 +18,7 @@ export default function Budgets() {
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    try { await api("/budgets", { method: "POST", body: JSON.stringify(f) }); setF({ ...f, limit: "" }); load(); }
+    try { await api("/budgets", { method: "POST", body: JSON.stringify(f) }); toast("Budget saved"); setF({ ...f, limit: "" }); load(); }
     catch (x: any) { setErr(x.message); }
   }
 
@@ -33,7 +35,7 @@ export default function Budgets() {
           <button className="btn primary">Save budget</button>
         </form>
         <ErrorText text={err} />
-        {b.length ? (
+        {!b ? <SkeletonRows rows={2} /> : b.length ? (
           <ul className="budgets">
             {b.map(x => {
               const pct = Math.min(100, (x.spentCents / x.limitCents) * 100);

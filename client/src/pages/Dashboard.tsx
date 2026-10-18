@@ -3,16 +3,16 @@ import { ArrowDownLeft, ArrowUpRight, Plus, Receipt, Target, Users } from "lucid
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
 import TrendChart, { Trend } from "../TrendChart";
-import { AvatarStack, CatBubble, CatIcon, Empty, ErrorText, Loading, User, catColor, firstName, money, shortDate } from "../ui";
+import { AvatarStack, CatBubble, CatIcon, Empty, ErrorText, Loading, Skeleton, User, catColor, firstName, money, shortDate } from "../ui";
 
 export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go: (p: string) => void; openGroup: (id: string) => void; onEdit: (expenseId: string) => void }) {
   const [d, setD] = useState<any>();
   const [groups, setGroups] = useState<any[]>([]);
-  const [trend, setTrend] = useState<Trend>();
+  const [trend, setTrend] = useState<Trend | null>(); // undefined = loading, null = unavailable
   const [err, setErr] = useState("");
 
   const load = () => {
-    api("/dashboard/trend").then(setTrend).catch(() => setTrend(undefined));
+    api("/dashboard/trend").then(setTrend).catch(() => setTrend(null));
     return api("/dashboard").then(setD).catch(e => setErr(e.message));
   };
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
   }, []);
 
   if (err) return <ErrorText text={err} />;
-  if (!d) return <Loading text="Loading your overview…" />;
+  if (!d) return <Loading text="Loading your overview…" variant="dashboard" />;
 
   const net = d.owedCents - d.oweCents;
   const cats = Object.entries(d.categoryBreakdown as Record<string, number>).sort((a, b) => b[1] - a[1]);
@@ -60,10 +60,10 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
         <Stat icon={<Users size={16} />} label="Active groups" value={String(groups.length)} />
       </div>
 
-      {trend && (
+      {trend !== null && (
         <section className="card">
           <div className="card-head"><h2>Spending trend</h2><small>Your share, last 6 months</small></div>
-          <TrendChart trend={trend} />
+          {trend ? <TrendChart trend={trend} /> : <div aria-hidden="true"><Skeleton h={200} r={10} /></div>}
         </section>
       )}
 

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { Avatar, CatIcon, Loading, PageHead } from "./ui";
+import { useToast } from "./toast";
 import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
 type Person = { id: string; name: string; email?: string };
@@ -38,6 +39,7 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
   const [saving, setSaving] = useState(false);
   const [afford, setAfford] = useState<any>();
   const [loaded, setLoaded] = useState(!expenseId);
+  const toast = useToast();
   // When editing, the saved payer/participants/values are applied once that group's members have loaded.
   const prefill = useRef<Prefill | null>(null);
 
@@ -149,6 +151,7 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
           participants,
         }),
       });
+      toast(expenseId ? "Changes saved" : `Added ${f.description}`);
       // Open the group this expense was saved to, which may differ from the one App last selected.
       if (isGroup) select?.(f.groupId);
       go(isGroup ? "group" : "expenses");
