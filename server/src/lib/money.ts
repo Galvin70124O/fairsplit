@@ -17,6 +17,20 @@ export function calculateSplit(total: number, method: string, values: number[]):
   if (method === "EXACT" || method === "CUSTOM") { if (values.some(v => !Number.isInteger(v) || v < 0)) throw new Error("Exact amounts must be whole, non-negative paise"); if (values.reduce((a,b)=>a+b,0) !== total) throw new Error("Exact amounts must equal the expense amount"); return values; }
   throw new Error("Unknown split method");
 }
+export type LedgerExpense = { payerId: string; amountCents: number; participants: { userId: string; shareCents: number }[] };
+export type LedgerSettlement = { payerId: string; receiverId: string; amountCents: number; status: string };
+/**
+ * Net balance per user in paise (positive = gets money back). Each expense credits its payer and
+ * debits each participant's share; each CONFIRMED settlement credits the person who paid it and
+ * debits the person who received it. PENDING/REJECTED settlements are ignored. Always sums to zero.
+ */
+export function groupBalances(expenses: LedgerExpense[], settlements: LedgerSettlement[] = []): Record<string, number> {
+  const net: Record<string, number> = {};
+  const add = (id: string, v: number) => { net[id] = (net[id] || 0) + v; };
+  for (const e of expenses) { add(e.payerId, e.amountCents); for (const p of e.participants) add(p.userId, -p.shareCents); }
+  for (const s of settlements) if (s.status === "CONFIRMED") { add(s.payerId, s.amountCents); add(s.receiverId, -s.amountCents); }
+  return net;
+}
 export type Transfer = { from: string; to: string; amountCents: number };
 export function optimizeSettlements(net: Record<string,number>): Transfer[] {
   const debtors = Object.entries(net).filter(([,v])=>v<0).map(([id,v])=>({id,amount:-v}));

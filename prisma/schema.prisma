@@ -17,6 +17,11 @@ enum Frequency {
  MONTHLY
  CUSTOM
 }
+enum SettlementStatus {
+ PENDING
+ CONFIRMED
+ REJECTED
+}
 enum NotificationType {
  PAYMENT_REMINDER
  BUDGET_WARNING
@@ -107,6 +112,10 @@ model Settlement {
  receiverId String
  amountCents Int
  settledAt DateTime?
+ status SettlementStatus @default(PENDING)
+ method String? // "UPI" | "CASH"
+ reference String?
+ confirmedAt DateTime?
  createdAt DateTime @default(now())
  group Group @relation(fields:[groupId],references:[id],onDelete:Cascade)
  payer User @relation("SettlementPayer",fields:[payerId],references:[id])
