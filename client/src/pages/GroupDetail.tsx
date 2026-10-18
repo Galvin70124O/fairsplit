@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
 import UpiPay, { isDemoUpi } from "../UpiPay";
+import { GroupSettings, MemberExit } from "../GroupManage";
 import { AvatarRow, Empty, ErrorText, Loading, Modal, MonthRow, PageHead, SkeletonRows, User, byMonth, money, shortDate } from "../ui";
 
 const PAGE = 15;
@@ -36,6 +37,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
     api(`/groups/${id}/settlements/history`).then(setHistory),
   ]).catch(e => setErr(e.message));
   const [more, setMore] = useState(false);
+  const [manage, setManage] = useState<"settings" | { userId: string; name: string }>();
   // Expenses are paged (newest first); balances and suggested payments come from /settlements over ALL expenses.
   const loadGroup = (count = PAGE) => api(`/groups/${id}?take=${Math.max(PAGE, count)}`).then(setG).catch(e => setErr(e.message));
   async function showMore() {
@@ -85,7 +87,11 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
           <span className="sep" />
           <span>Invite code <code>{g.inviteCode}</code> <button className="link" onClick={copy}>{copied ? "Copied" : "Copy"}</button></span>
         </span>
-      } />
+      }>
+        {g.ownerId === me?.id
+          ? <button className="btn" onClick={() => setManage("settings")}>Group settings</button>
+          : <button className="btn" onClick={() => me && setManage({ userId: me.id, name: me.name })}>Leave group</button>}
+      </PageHead>
 
       <section className="section">
         <div className="section-head"><h2>Suggested payments</h2><small>Fewest payments to settle the group</small></div>
@@ -127,7 +133,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                 return (
                   <li key={p.id}>
                     <span className="grow">
-                      <b>{nameOf(p.payerId)} paid {toMe ? "you" : nameOf(p.receiverId)}</b>
+                      <b>{(p.payerId === me?.id ? "You" : p.payer.name)} paid {toMe ? "you" : (p.receiverId === me?.id ? "You" : p.receiver.name)}</b>
                       <small>{methodText(p)} · {shortDate(p.createdAt)}</small>
                     </span>
                     <span className="num">{money(p.amountCents)}</span>
@@ -148,13 +154,14 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
         <div className="section-head"><h2>Balances</h2></div>
         <div className="panel">
           <table className="table">
-            <thead><tr><th>Member</th><th className="hide-sm">Role</th><th className="right">Balance</th></tr></thead>
+            <thead><tr><th>Member</th><th className="hide-sm">Role</th><th className="right">Balance</th>{g.ownerId === me?.id && <th className="col-menu"><span className="sr-only">Actions</span></th>}</tr></thead>
             <tbody>
               {g.members.map((m: any) => (
                 <tr key={m.id}>
                   <td><span className="cell-main">{m.user.name}{m.userId === me?.id ? " (you)" : ""}</span><span className="cell-sub">{m.role === "OWNER" ? "Owner" : "Member"}</span></td>
                   <td className="hide-sm text-2">{m.role === "OWNER" ? "Owner" : "Member"}</td>
                   <td className="num">{s ? <MemberBalance cents={balances[m.userId] ?? 0} /> : <span className="muted">…</span>}</td>
+                  {g.ownerId === me?.id && <td className="col-menu">{m.userId !== me?.id && <button className="link small" onClick={() => setManage({ userId: m.userId, name: m.user.name })}>Remove</button>}</td>}
                 </tr>
               ))}
             </tbody>
@@ -205,7 +212,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                 {history.map(p => (
                   <tr key={p.id}>
                     <td className="col-date">{shortDate(p.createdAt)}</td>
-                    <td><span className="cell-main">{nameOf(p.payerId)} → {p.receiverId === me?.id ? "you" : nameOf(p.receiverId)}</span><span className="cell-sub">{methodText(p)}</span></td>
+                    <td><span className="cell-main">{(p.payerId === me?.id ? "You" : p.payer.name)} → {p.receiverId === me?.id ? "you" : (p.receiverId === me?.id ? "You" : p.receiver.name)}</span><span className="cell-sub">{methodText(p)}</span></td>
                     <td className="hide-sm text-2">{methodText(p)}</td>
                     <td className="num">{money(p.amountCents)}</td>
                     <td className="right"><span className={`badge ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span></td>
@@ -220,6 +227,11 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
       {paying && (
         <PayModal transfer={paying} receiverName={nameOf(paying.to)} groupId={id}
           onClose={() => setPaying(undefined)} onPaid={() => { toast(`Marked as paid. Waiting for ${nameOf(paying.to)} to confirm.`); setPaying(undefined); loadMoney(); }} />
+      )}
+      {manage === "settings" && <GroupSettings group={g} onClose={() => setManage(undefined)} onChanged={() => loadGroup(g.expenses.length)} onDeleted={() => go("groups")} />}
+      {manage && manage !== "settings" && (
+        <MemberExit groupId={id} member={manage} self={manage.userId === me?.id} onClose={() => setManage(undefined)}
+          onDone={() => { setManage(undefined); if (manage.userId === me?.id) go("groups"); else { loadGroup(g.expenses.length); loadMoney(); } }} />
       )}
     </>
   );

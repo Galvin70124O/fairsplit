@@ -10,6 +10,9 @@ import "dotenv/config";
 import { PrismaClient, SplitMethod } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { calculateSplit, groupBalances, optimizeSettlements, formatRupees } from "../server/src/lib/money.js";
+import { newInviteCode } from "../server/src/lib/inviteCode.js";
+
+const LEGACY_CODES = ["ROOM-214-DEMO", "GOA-SEPT-DEMO", "FAIRSPLIT-DEMO"];
 
 const prisma = new PrismaClient();
 const r = (rupees: number) => Math.round(rupees * 100); // rupees -> paise
@@ -56,8 +59,13 @@ async function main() {
   for (const need of ["Food", "Transport", "Entertainment", "Rent", "Projects", "Utilities"]) if (!cat[need]) throw new Error(`Missing category ${need}; run npm run db:seed first`);
 
   // ---- Groups --------------------------------------------------------------------------------
-  async function group(inviteCode: string, name: string, members: Who[]) {
-    const g = await prisma.group.upsert({ where: { inviteCode }, update: { name }, create: { name, inviteCode, ownerId: u.Galvin } });
+  // Demo groups are found by owner + name (or the old fixed code), so reruns never duplicate them.
+  // Invite codes are random; the old guessable codes (e.g. FAIRSPLIT-DEMO) are replaced on the next run.
+  async function group(legacyCode: string, name: string, members: Who[]) {
+    const found = await prisma.group.findFirst({ where: { ownerId: u.Galvin, OR: [{ name }, { inviteCode: legacyCode }] } });
+    const g = found
+      ? await prisma.group.update({ where: { id: found.id }, data: { name, ...(LEGACY_CODES.includes(found.inviteCode) && { inviteCode: newInviteCode() }) } })
+      : await prisma.group.create({ data: { name, inviteCode: newInviteCode(), ownerId: u.Galvin } });
     for (const userId of members) {
       await prisma.groupMember.upsert({
         where: { groupId_userId: { groupId: g.id, userId } }, update: {},
@@ -201,7 +209,7 @@ async function main() {
     const net = groupBalances(ledgers.filter(l => l.date <= cutoff), prior.map(s => ({ ...s, status: "CONFIRMED" })));
     return optimizeSettlements(net)
       .map((t, k) => ({ id: `${tag}-${k}`, payerId: t.from, receiverId: t.to, amountCents: Math.floor(t.amountCents / roundTo) * roundTo, status: "CONFIRMED" as const, date: on, reference: upiRef() }))
-      .filter(s => s.amountCents >= 10000);
+      .filter(s => s.amountCents >= Math.min(roundTo, 10000)); // skip token payments under ₹100 when rounding; keep every paisa when settling exactly
   }
 
   const roomLedgers = roomDrafts.map(ledger);

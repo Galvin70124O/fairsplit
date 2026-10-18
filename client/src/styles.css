@@ -252,6 +252,10 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .settings-form { display: grid; gap: 16px; }
 .settings-form .field .hint, .settings-form .field .error { font-weight: 400; }
 
+.settings-block { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.danger-zone h3 { color: var(--neg); }
+.link.small, .link-reset.small { font-size: 13px; }
+
 /* UPI pay */
 .upi-qr { display: grid; justify-items: center; gap: 12px; padding: 8px 0; }
 .upi-qr img { width: 200px; height: 200px; border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 8px; image-rendering: pixelated; }
