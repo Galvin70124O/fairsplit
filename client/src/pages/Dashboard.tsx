@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Plus, Receipt, Target, Users } from "lucide-react";
 import { api } from "../api";
+import ExpenseMenu from "../ExpenseMenu";
 import { AvatarStack, CatBubble, CatIcon, Empty, ErrorText, Loading, User, catColor, firstName, money, shortDate } from "../ui";
 
-export default function Dashboard({ me, go, openGroup }: { me?: User; go: (p: string) => void; openGroup: (id: string) => void }) {
+export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go: (p: string) => void; openGroup: (id: string) => void; onEdit: (expenseId: string) => void }) {
   const [d, setD] = useState<any>();
   const [groups, setGroups] = useState<any[]>([]);
   const [err, setErr] = useState("");
 
+  const load = () => api("/dashboard").then(setD).catch(e => setErr(e.message));
   useEffect(() => {
-    api("/dashboard").then(setD).catch(e => setErr(e.message));
+    load();
     api("/groups").then(setGroups).catch(() => setGroups([]));
   }, []);
 
@@ -78,12 +80,13 @@ export default function Dashboard({ me, go, openGroup }: { me?: User; go: (p: st
                   <CatBubble name={e.category.name} />
                   <div className="item-main">
                     <b>{e.description}</b>
-                    <small>{e.payer.name === me?.name ? "You paid" : `${e.payer.name} paid`} · {shortDate(e.date)}</small>
+                    <small>{e.payer.id === me?.id ? "You paid" : `${e.payer.name} paid`} · {shortDate(e.date)}</small>
                   </div>
                   <div className="item-amt">
                     <b className="num">{money(e.amountCents)}</b>
                     <small>Your share {money(e.participants?.[0]?.shareCents ?? 0)}</small>
                   </div>
+                  <ExpenseMenu expense={e} meId={me?.id} onEdit={onEdit} onDeleted={load} />
                 </li>
               ))}
             </ul>

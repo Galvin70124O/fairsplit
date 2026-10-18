@@ -26,6 +26,7 @@ export default function App() {
   const [me, setMe] = useState<User>();
   const [page, setPage] = useState("dashboard");
   const [groupId, setGroupId] = useState("");
+  const [editId, setEditId] = useState("");
   const [dark, setDark] = useState(readTheme);
 
   useEffect(() => {
@@ -40,18 +41,20 @@ export default function App() {
 
   const go = (p: string) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const openGroup = (id: string) => { setGroupId(id); go("group"); };
+  const editExpense = (id: string) => { setEditId(id); go("edit"); };
   // Reset navigation too, so the next account doesn't land on the previous user's group.
   const logout = () => { localStorage.removeItem("fairsplit_token"); setMe(undefined); setPage("dashboard"); setGroupId(""); setReady(false); };
 
   if (!ready) return <Auth done={() => setReady(true)} />;
 
-  const active = page === "group" ? "groups" : page;
+  const active = page === "group" ? "groups" : page === "edit" ? "expenses" : page;
   const content =
-    page === "dashboard" ? <Dashboard me={me} go={go} openGroup={openGroup} /> :
+    page === "dashboard" ? <Dashboard me={me} go={go} openGroup={openGroup} onEdit={editExpense} /> :
     page === "groups" ? <Groups openGroup={openGroup} /> :
-    page === "group" ? <GroupDetail id={groupId} me={me} go={go} /> :
-    page === "expenses" ? <Expenses me={me} go={go} /> :
+    page === "group" ? <GroupDetail id={groupId} me={me} go={go} onEdit={editExpense} /> :
+    page === "expenses" ? <Expenses me={me} go={go} onEdit={editExpense} /> :
     page === "add" ? <AddExpense go={go} groupId={groupId} select={setGroupId} /> :
+    page === "edit" ? <AddExpense key={editId} go={go} groupId="" select={setGroupId} expenseId={editId} /> :
     page === "budgets" ? <Budgets /> :
     <Notifications />;
 

@@ -1,7 +1,7 @@
 // Runs under the server's Vitest (see server/vitest.config.ts); excluded from the client tsc build.
 import { describe, it, expect } from "vitest";
 import { calculateSplit, toCents } from "../../server/src/lib/money.js";
-import { evenValues, participantValues, previewSplit, SplitMethod, splitPaise, toPaise } from "./split";
+import { editValues, evenValues, participantValues, previewSplit, SplitMethod, splitPaise, toPaise } from "./split";
 
 /** What the server saves for this form input (mirrors POST /expenses), or null if it rejects it. */
 function serverShares(amount: string, method: SplitMethod, raw: string[]): number[] | null {
@@ -100,5 +100,32 @@ describe("split.ts mirrors server money.ts", () => {
       else raw = Array.from({ length: n }, () => (rand() < 0.2 ? String(int(1, 9) / 2) : String(int(0, 5))));
       expectAgree(amount, method, raw);
     }
+  });
+});
+
+describe("editValues rebuilds a saved expense's inputs", () => {
+  /** Saves like POST /expenses (shares + stored value), then checks the prefilled form re-saves identically. */
+  function roundTrip(amount: string, method: SplitMethod, raw: string[]) {
+    const values = participantValues(method, raw).map(v => (method === "EXACT" ? toCents(v || 0) : v));
+    const shares = calculateSplit(toCents(amount), method, values);
+    const stored = values.map(v => (method === "PERCENTAGE" || method === "SHARES" ? Math.round(v * 100) : v));
+    const prefill = editValues(method, shares.map((shareCents, i) => ({ shareCents, value: stored[i] })));
+    const again = previewSplit(toPaise(amount), method, method === "EQUAL" ? raw : prefill);
+    expect(again.error, JSON.stringify({ prefill })).toBeNull();
+    expect(again.shares).toEqual(shares);
+    return prefill;
+  }
+  it("restores what was typed in each mode", () => {
+    expect(roundTrip("300", "PERCENTAGE", ["33.33", "33.33", "33.34"])).toEqual(["33.33", "33.33", "33.34"]);
+    expect(roundTrip("100", "EXACT", ["40", "59.99", "0.01"])).toEqual(["40.00", "59.99", "0.01"]);
+    expect(roundTrip("10", "SHARES", ["2", "1.5", "1"])).toEqual(["2", "1.5", "1"]);
+    roundTrip("10.01", "EQUAL", ["", "", ""]);
+  });
+  it("handles old rows: raw integer percentages and truncated decimals", () => {
+    expect(editValues("PERCENTAGE", [{ shareCents: 48000, value: 40 }, { shareCents: 36000, value: 30 }, { shareCents: 36000, value: 30 }]))
+      .toEqual(["40", "30", "30"]);
+    const legacy = editValues("PERCENTAGE", [1000, 1000, 1000].map(shareCents => ({ shareCents, value: 33 })));
+    expect(previewSplit(3000, "PERCENTAGE", legacy).error).toBeNull();
+    expect(previewSplit(3000, "PERCENTAGE", legacy).shares).toEqual([1000, 1000, 1000]);
   });
 });

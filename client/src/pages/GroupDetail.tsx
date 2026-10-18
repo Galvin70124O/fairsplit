@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { ArrowRight, Banknote, Check, Clock, Copy, Plus, Receipt, Smartphone, Users, X } from "lucide-react";
 import { api } from "../api";
+import ExpenseMenu from "../ExpenseMenu";
 import { Avatar, AvatarStack, CatBubble, Empty, ErrorText, Loading, Modal, PageHead, User, money, shortDate } from "../ui";
 
 type Person = { id: string; name: string };
@@ -16,7 +17,7 @@ const STATUS: Record<Payment["status"], { label: string; tone: string }> = {
   REJECTED: { label: "Rejected", tone: "bad" },
 };
 
-export default function GroupDetail({ id, me, go }: { id: string; me?: User; go: (p: string) => void }) {
+export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
   const [g, setG] = useState<any>();
   const [s, setS] = useState<{ balances: Record<string, number>; transfers: Transfer[]; pending: Payment[] }>();
   const [history, setHistory] = useState<Payment[]>([]);
@@ -31,11 +32,13 @@ export default function GroupDetail({ id, me, go }: { id: string; me?: User; go:
     api(`/groups/${id}/settlements/history`).then(setHistory),
   ]).catch(e => setErr(e.message));
 
+  const loadGroup = () => api(`/groups/${id}`).then(setG).catch(e => setErr(e.message));
+
   useEffect(() => {
     if (!id) return;
     setG(undefined);
     setErr("");
-    api(`/groups/${id}`).then(setG).catch(e => setErr(e.message));
+    loadGroup();
     loadMoney();
   }, [id]);
 
@@ -171,6 +174,7 @@ export default function GroupDetail({ id, me, go }: { id: string; me?: User; go:
                     <small>{delta > 0 ? "you lent" : delta < 0 ? "you borrowed" : "not involved"}</small>
                     <b className={`num ${delta > 0 ? "pos" : delta < 0 ? "neg" : ""}`}>{delta ? money(Math.abs(delta)) : "—"}</b>
                   </div>
+                  <ExpenseMenu expense={e} meId={me?.id} ownerId={g.ownerId} onEdit={onEdit} onDeleted={() => { loadGroup(); loadMoney(); }} />
                 </li>
               );
             })}

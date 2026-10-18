@@ -1,10 +1,11 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
-import { Avatar, CatIcon, PageHead } from "./ui";
-import { evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
+import { Avatar, CatIcon, Loading, PageHead } from "./ui";
+import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
 type Person = { id: string; name: string; email?: string };
-type Props = { go: (page: string) => void; groupId: string; select?: (groupId: string) => void };
+type Props = { go: (page: string) => void; groupId: string; select?: (groupId: string) => void; expenseId?: string };
+type Prefill = { groupId: string; payerId: string; included: Record<string, boolean>; values: Record<string, string> };
 
 const money = (p = 0) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(p / 100);
@@ -16,7 +17,7 @@ const MODE_HINT: Record<SplitMethod, string> = {
   SHARES: "Enter weights, e.g. 2 for someone who had a double portion.",
 };
 
-export default function AddExpense({ go, groupId, select }: Props) {
+export default function AddExpense({ go, groupId, select, expenseId }: Props) {
   const [cats, setCats] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [me, setMe] = useState<Person>();
@@ -36,18 +37,34 @@ export default function AddExpense({ go, groupId, select }: Props) {
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const [afford, setAfford] = useState<any>();
+  const [loaded, setLoaded] = useState(!expenseId);
+  // When editing, the saved payer/participants/values are applied once that group's members have loaded.
+  const prefill = useRef<Prefill | null>(null);
 
-  // Initial data: categories, my groups, me.
+  // Initial data: categories, my groups, me, and the expense being edited (if any).
   useEffect(() => {
-    Promise.all([api("/categories"), api("/groups"), api("/auth/me")])
-      .then(([c, g, u]) => {
+    Promise.all([api("/categories"), api("/groups"), api("/auth/me"), expenseId ? api(`/expenses/${expenseId}`) : null])
+      .then(([c, g, u, e]) => {
         setCats(c);
         setGroups(g);
         setMe(u);
-        setF(v => ({ ...v, categoryId: c[0]?.id || "", payerId: u.id }));
+        if (!e) return setF(v => ({ ...v, categoryId: c[0]?.id || "", payerId: u.id }));
+        const method: SplitMethod = e.splitMethod === "CUSTOM" ? "EXACT" : e.splitMethod;
+        const vals = editValues(e.splitMethod, e.participants);
+        prefill.current = {
+          groupId: e.groupId ?? "",
+          payerId: e.payerId,
+          included: Object.fromEntries(e.participants.map((p: any) => [p.userId, true])),
+          values: Object.fromEntries(e.participants.map((p: any, i: number) => [p.userId, vals[i]])),
+        };
+        setF({
+          description: e.description, amount: (e.amountCents / 100).toFixed(2), categoryId: e.categoryId, groupId: e.groupId ?? "",
+          payerId: e.payerId, date: String(e.date).slice(0, 10), splitMethod: method, notes: e.notes ?? "",
+        });
+        setLoaded(true);
       })
       .catch(e => setErr(e.message));
-  }, []);
+  }, [expenseId]);
 
   // Load members whenever the group changes; everyone is included by default.
   // Old members are cleared straight away and a late response for a previous group is ignored,
@@ -58,9 +75,11 @@ export default function AddExpense({ go, groupId, select }: Props) {
     const apply = (people: Person[]) => {
       if (!current) return;
       setMembers(people);
-      setIncluded(Object.fromEntries(people.map(p => [p.id, true])));
-      setValues({});
-      setF(v => ({ ...v, payerId: me.id }));
+      const saved = people.length && prefill.current?.groupId === f.groupId ? prefill.current : null;
+      if (saved) prefill.current = null;
+      setIncluded(saved ? Object.fromEntries(people.map(p => [p.id, !!saved.included[p.id]])) : Object.fromEntries(people.map(p => [p.id, true])));
+      setValues(saved ? saved.values : {});
+      setF(v => ({ ...v, payerId: saved ? saved.payerId : me.id }));
     };
     setErr("");
     if (!f.groupId) {
@@ -120,8 +139,8 @@ export default function AddExpense({ go, groupId, select }: Props) {
     try {
       const sent = participantValues(method, rawValues);
       const participants = chosen.map((m, i) => ({ userId: m.id, value: sent[i] }));
-      await api("/expenses", {
-        method: "POST",
+      await api(expenseId ? `/expenses/${expenseId}` : "/expenses", {
+        method: expenseId ? "PUT" : "POST",
         body: JSON.stringify({
           ...f,
           splitMethod: method,
@@ -140,9 +159,11 @@ export default function AddExpense({ go, groupId, select }: Props) {
     }
   }
 
+  if (!loaded) return err ? <p className="error">{err}</p> : <Loading text="Loading expense…" />;
+
   return (
     <>
-      <PageHead title="Add expense" sub="Split it now, settle up later." />
+      <PageHead title={expenseId ? "Edit expense" : "Add expense"} sub={expenseId ? "Changes update everyone's balances." : "Split it now, settle up later."} />
       <section className="card form">
         <form onSubmit={submit}>
           <label className="full">
@@ -216,7 +237,7 @@ export default function AddExpense({ go, groupId, select }: Props) {
                       </span>
                     </label>
                     {f.splitMethod !== "EQUAL" && (
-                      <input type="number" min="0" step={f.splitMethod === "SHARES" ? "1" : "0.01"}
+                      <input type="number" min="0" step={f.splitMethod === "SHARES" ? "any" : "0.01"}
                         disabled={!on} aria-label={`${m.name} value`}
                         placeholder={f.splitMethod === "PERCENTAGE" ? "%" : f.splitMethod === "EXACT" ? "₹" : "1"}
                         value={on ? values[m.id] ?? "" : ""}
@@ -254,10 +275,10 @@ export default function AddExpense({ go, groupId, select }: Props) {
           </label>
           {err && <p className="error">{err}</p>}
           <button className="btn primary block full" disabled={saving || !!blocker} title={blocker ?? ""}>
-            {saving ? "Saving…" : "Save expense"}
+            {saving ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
           </button>
         </form>
-        {afford && myShare > 0 && (
+        {afford && myShare > 0 && !expenseId && (
           <p className="hint budget-hint">
             Your share ({money(myShare)}) uses{" "}
             <b>{afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than 100%"}</b>{" "}

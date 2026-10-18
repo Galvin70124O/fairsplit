@@ -18,6 +18,7 @@
   --neg: #f87171;
   --pos-soft: rgba(52, 211, 153, .12);
   --neg-soft: rgba(248, 113, 113, .12);
+  --neg-ink: #1f0707;
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, .12);
   --shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 20px 40px -24px rgba(0, 0, 0, .8);
@@ -47,6 +48,7 @@
   --neg: #dc2626;
   --pos-soft: rgba(4, 120, 87, .1);
   --neg-soft: rgba(220, 38, 38, .08);
+  --neg-ink: #ffffff;
   --warn: #b45309;
   --warn-soft: rgba(245, 158, 11, .14);
   --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 12px 32px -20px rgba(15, 23, 42, .25);
@@ -280,6 +282,17 @@ textarea { min-height: 72px; resize: vertical; }
 .paid { display: inline-block; white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 1px 7px; margin-left: 6px; }
 .split-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
 .split-foot .ok { color: var(--pos); }
+
+/* Row action menu */
+.menu { position: relative; flex: none; }
+.icon-btn.ghost { border-color: transparent; width: 30px; height: 30px; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 148px; padding: 4px; display: grid; gap: 2px;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 16px 32px -12px rgba(0, 0, 0, .5); animation: pop .12s ease both; }
+.menu-pop button { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 8px 10px; border-radius: 7px; text-align: left; color: var(--ink); font-weight: 500; }
+.menu-pop button:hover, .menu-pop button:focus-visible { background: var(--surface-2); }
+.menu-pop .danger { color: var(--neg); }
+.btn.danger { background: var(--neg); color: var(--neg-ink); border-color: transparent; }
+.btn.danger:hover { filter: brightness(1.08); background: var(--neg); }
 
 /* Settle-up: pending payments */
 .pending { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }

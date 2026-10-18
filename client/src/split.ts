@@ -90,3 +90,20 @@ export function evenValues(totalPaise: number, method: SplitMethod, n: number): 
   if (method === "EXACT") return splitPaise(totalPaise, Array(n).fill(1)).map(p => (p / 100).toFixed(2));
   return Array(n).fill("1");
 }
+
+/**
+ * Rebuilds the form's per-person inputs when editing a saved expense. The server stores `value` as
+ * paise for EXACT and hundredths for PERCENTAGE/SHARES. Older rows stored raw percentages, sometimes
+ * truncated (33.33 -> 33); those are rebuilt from the saved shares so they still total 100%.
+ */
+export function editValues(method: string, participants: { shareCents: number; value: number | null }[]): string[] {
+  if (method === "EXACT" || method === "CUSTOM") return participants.map(p => (p.shareCents / 100).toFixed(2));
+  if (method === "PERCENTAGE") {
+    const sum = participants.reduce((a, p) => a + (p.value ?? 0), 0);
+    if (sum === 10000) return participants.map(p => String((p.value ?? 0) / 100));
+    if (sum === 100) return participants.map(p => String(p.value ?? 0));
+    return splitPaise(10000, participants.map(p => p.shareCents)).map(h => String(h / 100));
+  }
+  if (method === "SHARES") return participants.map(p => String((p.value ?? 100) / 100));
+  return participants.map(() => "");
+}

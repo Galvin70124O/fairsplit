@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { Plus, Receipt, Search } from "lucide-react";
 import { api } from "../api";
+import ExpenseMenu from "../ExpenseMenu";
 import { CatBubble, Empty, ErrorText, PageHead, User, money, shortDate } from "../ui";
 
-export default function Expenses({ me, go }: { me?: User; go: (p: string) => void }) {
+export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
   const [x, setX] = useState<any[]>([]);
   const [q, setQ] = useState("");
   const [err, setErr] = useState("");
+  const load = () => api(`/expenses?search=${encodeURIComponent(q)}`).then(setX).catch(e => setErr(e.message));
   useEffect(() => {
-    const t = setTimeout(() => api(`/expenses?search=${encodeURIComponent(q)}`).then(setX).catch(e => setErr(e.message)), 200);
+    const t = setTimeout(load, 200);
     return () => clearTimeout(t);
   }, [q]);
 
@@ -36,6 +38,7 @@ export default function Expenses({ me, go }: { me?: User; go: (p: string) => voi
                     <b className="num">{money(e.amountCents)}</b>
                     <small>your share {money(mine)}</small>
                   </div>
+                  <ExpenseMenu expense={e} meId={me?.id} onEdit={onEdit} onDeleted={load} />
                 </li>
               );
             })}

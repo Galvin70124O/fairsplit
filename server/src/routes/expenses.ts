@@ -1,6 +1,46 @@
-import { createRouter } from "../lib/router.js"; import { z } from "zod"; import { prisma } from "../lib/prisma.js"; import { requireAuth } from "../middleware/auth.js"; import { calculateSplit, toCents } from "../lib/money.js";
+import { createRouter } from "../lib/router.js"; import { z } from "zod"; import { prisma } from "../lib/prisma.js"; import { requireAuth } from "../middleware/auth.js"; import { calculateSplit, toCents } from "../lib/money.js"; import { HttpError } from "../middleware/errors.js";
 export const expensesRouter=createRouter(); expensesRouter.use(requireAuth);
 const input=z.object({description:z.string().min(1).max(160),amount:z.coerce.number().positive(),date:z.coerce.date(),categoryId:z.string(),groupId:z.string().nullable().optional(),payerId:z.string(),notes:z.string().max(1000).optional(),splitMethod:z.enum(["EQUAL","EXACT","PERCENTAGE","SHARES","CUSTOM"]),participants:z.array(z.object({userId:z.string(),value:z.coerce.number().nonnegative().optional()})).min(1)});
-expensesRouter.get("/",async(req,res)=>{const q=z.object({search:z.string().optional(),groupId:z.string().optional(),categoryId:z.string().optional(),from:z.string().optional(),to:z.string().optional()}).parse(req.query); const where:any={OR:[{payerId:req.auth!.userId},{participants:{some:{userId:req.auth!.userId}}}],...(q.groupId&&{groupId:q.groupId}),...(q.categoryId&&{categoryId:q.categoryId}),...(q.search&&{description:{contains:q.search,mode:"insensitive"}}),...(q.from||q.to?{date:{...(q.from&&{gte:new Date(q.from)}),...(q.to&&{lte:new Date(q.to)})}}:{})}; res.json(await prisma.expense.findMany({where,include:{payer:{select:{id:true,name:true}},category:true,group:{select:{id:true,name:true}},participants:true},orderBy:{date:"desc"}}));});
-expensesRouter.post("/",async(req,res)=>{const d=input.parse(req.body), amountCents=toCents(d.amount); const category=await prisma.category.findUnique({where:{id:d.categoryId}});if(!category)return res.status(400).json({error:"Choose a valid category"}); if(d.groupId){const membership=await prisma.groupMember.findUnique({where:{groupId_userId:{groupId:d.groupId,userId:req.auth!.userId}}});if(!membership)return res.status(403).json({error:"Not a group member"}); const count=await prisma.groupMember.count({where:{groupId:d.groupId,userId:{in:[d.payerId,...d.participants.map((p:any)=>p.userId)]}}});if(count!==new Set([d.payerId,...d.participants.map((p:any)=>p.userId)]).size)return res.status(400).json({error:"Every payer and participant must belong to the group"});} else if(d.payerId!==req.auth!.userId || d.participants.some((p:any)=>p.userId!==req.auth!.userId)) return res.status(403).json({error:"Private expenses may only belong to you"}); const values=d.participants.map((p:any)=>d.splitMethod==="EXACT"||d.splitMethod==="CUSTOM"?toCents(p.value||0):p.value??(d.splitMethod==="EQUAL"?1:0)); const shares=calculateSplit(amountCents,d.splitMethod,values); const expense=await prisma.expense.create({data:{description:d.description,amountCents,date:d.date,categoryId:d.categoryId,groupId:d.groupId||null,payerId:d.payerId,notes:d.notes,splitMethod:d.splitMethod,participants:{create:d.participants.map((p:any,i:number)=>({userId:p.userId,shareCents:shares[i],value:values[i]}))}},include:{participants:true,payer:{select:{name:true}},category:true}});const month=new Date(Date.UTC(d.date.getUTCFullYear(),d.date.getUTCMonth(),1));const budget=await prisma.budget.findUnique({where:{userId_categoryId_month:{userId:req.auth!.userId,categoryId:d.categoryId,month}}});if(budget){const spent=await prisma.expenseParticipant.aggregate({where:{userId:req.auth!.userId,expense:{categoryId:d.categoryId,date:{gte:month,lt:new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,1))}}},_sum:{shareCents:true}});const total=spent._sum.shareCents||0;if(total>=budget.limitCents*.8)await prisma.notification.create({data:{userId:req.auth!.userId,type:"BUDGET_WARNING",message:`You've reached ${Math.round(total/budget.limitCents*100)}% of your ${category.name} budget.`}});}res.status(201).json(expense);});
-expensesRouter.get("/:id",async(req,res)=>{const e=await prisma.expense.findUnique({where:{id:req.params.id},include:{payer:{select:{id:true,name:true}},category:true,group:true,participants:{include:{user:{select:{id:true,name:true}}}}}});if(!e||(!e.participants.some((p:any)=>p.userId===req.auth!.userId)&&e.payerId!==req.auth!.userId))return res.status(404).json({error:"Expense not found"});res.json(e);});
+
+/**
+ * Shared by create (POST) and edit (PUT): validates the body, checks category, group membership and the
+ * private-expense rule, and computes each participant's share. `value` keeps what was typed so the form
+ * can be prefilled on edit: EXACT/CUSTOM in paise, PERCENTAGE/SHARES in hundredths (the column is an Int,
+ * so 33.33 would otherwise be truncated to 33), EQUAL as 1.
+ */
+async function parseExpense(body:unknown,userId:string){
+  const d=input.parse(body),amountCents=toCents(d.amount);
+  if(amountCents<=0)throw new HttpError(400,"Amount must be at least ₹0.01");
+  const category=await prisma.category.findUnique({where:{id:d.categoryId}});
+  if(!category)throw new HttpError(400,"Choose a valid category");
+  const ids=[d.payerId,...d.participants.map(p=>p.userId)];
+  if(d.groupId){
+    if(!await prisma.groupMember.findUnique({where:{groupId_userId:{groupId:d.groupId,userId}}}))throw new HttpError(403,"Not a group member");
+    const count=await prisma.groupMember.count({where:{groupId:d.groupId,userId:{in:ids}}});
+    if(count!==new Set(ids).size)throw new HttpError(400,"Every payer and participant must belong to the group");
+  } else if(d.payerId!==userId||d.participants.some(p=>p.userId!==userId))throw new HttpError(403,"Private expenses may only belong to you");
+  const exact=d.splitMethod==="EXACT"||d.splitMethod==="CUSTOM";
+  const values=d.participants.map(p=>exact?toCents(p.value||0):p.value??(d.splitMethod==="EQUAL"?1:0));
+  const shares=calculateSplit(amountCents,d.splitMethod,values);
+  const stored=values.map(v=>d.splitMethod==="PERCENTAGE"||d.splitMethod==="SHARES"?Math.round(v*100):v);
+  const data={description:d.description,amountCents,date:d.date,categoryId:d.categoryId,groupId:d.groupId||null,payerId:d.payerId,notes:d.notes,splitMethod:d.splitMethod};
+  return {d,category,data,participants:d.participants.map((p,i)=>({userId:p.userId,shareCents:shares[i],value:stored[i]}))};
+}
+
+/** Only the payer, or the owner of the expense's group, may edit or delete it. */
+async function editable(id:string,userId:string){
+  const e=await prisma.expense.findUnique({where:{id},include:{group:{select:{ownerId:true}}}});
+  if(!e)throw new HttpError(404,"Expense not found");
+  if(e.payerId!==userId&&e.group?.ownerId!==userId)throw new HttpError(403,"Only the payer or the group owner can change this expense");
+  return e;
+}
+
+async function budgetWarning(userId:string,categoryId:string,categoryName:string,date:Date){const month=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),1));const budget=await prisma.budget.findUnique({where:{userId_categoryId_month:{userId,categoryId,month}}});if(!budget)return;const spent=await prisma.expenseParticipant.aggregate({where:{userId,expense:{categoryId,date:{gte:month,lt:new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,1))}}},_sum:{shareCents:true}});const total=spent._sum.shareCents||0;if(total>=budget.limitCents*.8)await prisma.notification.create({data:{userId,type:"BUDGET_WARNING",message:`You've reached ${Math.round(total/budget.limitCents*100)}% of your ${categoryName} budget.`}});}
+
+const detail={participants:{include:{user:{select:{id:true,name:true}}}},payer:{select:{id:true,name:true}},category:true,group:{select:{id:true,name:true,ownerId:true}}};
+
+expensesRouter.get("/",async(req,res)=>{const q=z.object({search:z.string().optional(),groupId:z.string().optional(),categoryId:z.string().optional(),from:z.string().optional(),to:z.string().optional()}).parse(req.query); const where:any={OR:[{payerId:req.auth!.userId},{participants:{some:{userId:req.auth!.userId}}}],...(q.groupId&&{groupId:q.groupId}),...(q.categoryId&&{categoryId:q.categoryId}),...(q.search&&{description:{contains:q.search,mode:"insensitive"}}),...(q.from||q.to?{date:{...(q.from&&{gte:new Date(q.from)}),...(q.to&&{lte:new Date(q.to)})}}:{})}; res.json(await prisma.expense.findMany({where,include:{payer:{select:{id:true,name:true}},category:true,group:{select:{id:true,name:true,ownerId:true}},participants:true},orderBy:{date:"desc"}}));});
+expensesRouter.post("/",async(req,res)=>{const userId=req.auth!.userId;const {d,category,data,participants}=await parseExpense(req.body,userId);const expense=await prisma.expense.create({data:{...data,participants:{create:participants}},include:detail});await budgetWarning(userId,d.categoryId,category.name,d.date);res.status(201).json(expense);});
+expensesRouter.put("/:id",async(req,res)=>{const userId=req.auth!.userId;await editable(req.params.id,userId);const {data,participants}=await parseExpense(req.body,userId);res.json(await prisma.expense.update({where:{id:req.params.id},data:{...data,participants:{deleteMany:{},create:participants}},include:detail}));});
+expensesRouter.delete("/:id",async(req,res)=>{await editable(req.params.id,req.auth!.userId);await prisma.expense.delete({where:{id:req.params.id}});res.status(204).end();});
+expensesRouter.get("/:id",async(req,res)=>{const e=await prisma.expense.findUnique({where:{id:req.params.id},include:detail});const uid=req.auth!.userId;if(!e||(!e.participants.some((p:any)=>p.userId===uid)&&e.payerId!==uid&&e.group?.ownerId!==uid))return res.status(404).json({error:"Expense not found"});res.json(e);});
