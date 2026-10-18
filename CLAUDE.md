@@ -23,7 +23,7 @@ Budget-aware expense manager for hostel students (college project).
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.
 
 - Deploy (2026-10-18): database on Neon (`DATABASE_URL` in `.env`, first migration `prisma/migrations/*_init`). Hosting on Render via `render.yaml`: one free web service; in production the Express server also serves `client/dist`, and the client calls same-origin `/api`.
-- Git (2026-10-18): local repo on `main` with the initial commit; `.env`, `node_modules`, `dist` and `*.tsbuildinfo` are git-ignored. Not yet on GitHub (`gh` CLI not installed); publish with VS Code Source Control > "Publish Branch" as private repo `fairsplit`.
+- Git (2026-10-18): private GitHub repo https://github.com/Galvin70124O/fairsplit, branch `main` tracks `origin/main`. `.env`, `node_modules`, `dist` and `*.tsbuildinfo` are git-ignored (verified: only `.env.example` is tracked). Next: create the Render service from `render.yaml`.
 
 ## Rules
 - Store money as integers (paise), never floats. Fields are named `*Cents` (e.g. `amountCents`, `shareCents`) but hold paise.
