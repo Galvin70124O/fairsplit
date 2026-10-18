@@ -33,9 +33,14 @@ export function groupBalances(expenses: LedgerExpense[], settlements: LedgerSett
   return net;
 }
 export type Transfer = { from: string; to: string; amountCents: number };
+/**
+ * Greedy settlement: the largest debt pays the largest credit first. Sorting (amount desc, then id)
+ * makes the result independent of key order, so every member always sees the same suggestions.
+ */
 export function optimizeSettlements(net: Record<string,number>): Transfer[] {
-  const debtors = Object.entries(net).filter(([,v])=>v<0).map(([id,v])=>({id,amount:-v}));
-  const creditors = Object.entries(net).filter(([,v])=>v>0).map(([id,v])=>({id,amount:v}));
+  const byAmount = (x:{id:string;amount:number}, y:{id:string;amount:number}) => y.amount - x.amount || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+  const debtors = Object.entries(net).filter(([,v])=>v<0).map(([id,v])=>({id,amount:-v})).sort(byAmount);
+  const creditors = Object.entries(net).filter(([,v])=>v>0).map(([id,v])=>({id,amount:v})).sort(byAmount);
   const transfers: Transfer[]=[]; let d=0,c=0;
   while(d<debtors.length && c<creditors.length){ const amount=Math.min(debtors[d].amount,creditors[c].amount); if(amount) transfers.push({from:debtors[d].id,to:creditors[c].id,amountCents:amount}); debtors[d].amount-=amount; creditors[c].amount-=amount; if(!debtors[d].amount)d++; if(!creditors[c].amount)c++; }
   return transfers;

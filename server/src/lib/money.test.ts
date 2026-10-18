@@ -26,3 +26,17 @@ describe("group balances with settlements", () => {
     expect(groupBalances(expenses, [pay("b", "a", 300, "PENDING"), pay("c", "a", 300, "REJECTED")])).toEqual(groupBalances(expenses));
   });
 });
+
+describe("optimizeSettlements is deterministic", () => {
+  it("gives the same transfers whatever order the balances arrive in", () => {
+    const net = { r: 69174, g: 152056, a: -140861, p: -105810, s: 25441 };
+    const expected = optimizeSettlements(net);
+    const keys = Object.keys(net);
+    for (let i = 0; i < 20; i++) {
+      const shuffled = Object.fromEntries([...keys].sort(() => Math.random() - 0.5).map(k => [k, (net as any)[k]]));
+      expect(optimizeSettlements(shuffled)).toEqual(expected);
+    }
+    expect(expected.reduce((x, t) => x + t.amountCents, 0)).toBe(140861 + 105810);
+    expect(expected.length).toBeLessThanOrEqual(keys.length - 1);
+  });
+});
