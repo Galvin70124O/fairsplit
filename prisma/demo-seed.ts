@@ -47,7 +47,9 @@ async function main() {
   const u: Record<string, Who> = {};
   for (const name of names) {
     const email = `${name.toLowerCase()}@example.com`;
-    u[name] = (await prisma.user.upsert({ where: { email }, update: {}, create: { name, email, passwordHash: hash } })).id;
+    // Clearly fake UPI IDs: "@fairsplit" is not a bank handle, so a real payment can't reach anyone.
+    const upiId = `${name.toLowerCase()}.demo@fairsplit`;
+    u[name] = (await prisma.user.upsert({ where: { email }, update: { upiId }, create: { name, email, passwordHash: hash, upiId } })).id;
   }
   const cat: Record<string, string> = {};
   for (const c of await prisma.category.findMany()) cat[c.name] = c.id;

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import ExpenseMenu from "../ExpenseMenu";
+import UpiPay, { isDemoUpi } from "../UpiPay";
 import { AvatarRow, Empty, ErrorText, Loading, Modal, MonthRow, PageHead, SkeletonRows, User, byMonth, money, shortDate } from "../ui";
 
 const PAGE = 15;
@@ -93,9 +94,22 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
             <ul className="rows">
               {transfers.map(t => (
                 <li key={`${t.from}-${t.to}`}>
-                  <span className="grow">{nameOf(t.from)} {t.from === me?.id ? "pay" : "pays"} {t.to === me?.id ? "you" : nameOf(t.to)}</span>
+                  <span className="grow">
+                    {nameOf(t.from)} {t.from === me?.id ? "pay" : "pays"} {t.to === me?.id ? "you" : nameOf(t.to)}
+                    {t.from === me?.id && isDemoUpi(g.members.find((m: any) => m.userId === t.to)?.user.upiId ?? "") && <small className="warn-text">Demo account: don't send real money</small>}
+                  </span>
                   <span className={`num${t.from === me?.id ? " neg" : t.to === me?.id ? " pos" : ""}`}>{money(t.amountCents)}</span>
-                  {t.from === me?.id && <span className="row-actions"><button className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button></span>}
+                  {t.from === me?.id && (() => {
+                    const receiver = g.members.find((m: any) => m.userId === t.to)?.user;
+                    return (
+                      <span className="row-actions">
+                        {receiver?.upiId
+                          ? <UpiPay receiver={{ name: receiver.name, upiId: receiver.upiId }} amountCents={t.amountCents} groupName={g.name} onPaid={() => setPaying(t)} />
+                          : <span className="ask-upi">Ask {receiver?.name ?? "them"} to add a UPI ID</span>}
+                        <button className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>
+                      </span>
+                    );
+                  })()}
                 </li>
               ))}
             </ul>

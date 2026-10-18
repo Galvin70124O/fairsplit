@@ -247,6 +247,20 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .group-meta .sep { width: 1px; height: 16px; background: var(--border); }
 .group-meta code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 13px; color: var(--text); }
 
+/* Settings (Profile) */
+.settings { max-width: 560px; }
+.settings-form { display: grid; gap: 16px; }
+.settings-form .field .hint, .settings-form .field .error { font-weight: 400; }
+
+/* UPI pay */
+.upi-qr { display: grid; justify-items: center; gap: 12px; padding: 8px 0; }
+.upi-qr img { width: 200px; height: 200px; border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 8px; image-rendering: pixelated; }
+.upi-id { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); }
+.upi-id code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.demo-note { padding: 8px 12px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+.ask-upi { color: var(--text-3); font-size: 13px; }
+.rows .grow small.warn-text { color: var(--warn); }
+
 /* Expense form */
 .form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
 .form-body { padding: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

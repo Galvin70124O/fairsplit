@@ -34,6 +34,7 @@ model User {
  email String @unique
  passwordHash String
  currency String @default("INR")
+ upiId String? // e.g. "name@okhdfc"; shown to group members so they can pay
  createdAt DateTime @default(now())
  groupsOwned Group[] @relation("Owner")
  memberships GroupMember[]

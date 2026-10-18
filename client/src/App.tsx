@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Home, LogOut, Moon, PiggyBank, Plus, ReceiptIndianRupee, Sun, Users } from "lucide-react";
+import { Bell, Home, LogOut, Moon, PiggyBank, Plus, ReceiptIndianRupee, Sun, UserRound, Users } from "lucide-react";
 import { api, getToken } from "./api";
 import { Avatar, LogoMark, User, useDismiss } from "./ui";
 import AddExpense from "./AddExpense";
@@ -11,6 +11,7 @@ import GroupDetail from "./pages/GroupDetail";
 import Expenses from "./pages/Expenses";
 import Budgets from "./pages/Budgets";
 import Notifications from "./pages/Notifications";
+import Profile from "./pages/Profile";
 
 const NAV = [
   { id: "dashboard", icon: Home, label: "Overview" },
@@ -78,6 +79,7 @@ export default function App() {
     page === "add" ? <AddExpense go={go} groupId={groupId} select={setGroupId} /> :
     page === "edit" ? <AddExpense key={editId} go={go} groupId="" select={setGroupId} expenseId={editId} /> :
     page === "budgets" ? <Budgets /> :
+    page === "profile" ? <Profile onSaved={u => setMe(u)} /> :
     <Notifications />;
 
   return (
@@ -93,7 +95,7 @@ export default function App() {
           <div className="header-actions">
             <button className="btn primary sm" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
             <button className={`icon-btn${page === "notifications" ? " on" : ""}`} onClick={() => go("notifications")} aria-label="Notifications"><Bell size={18} /></button>
-            <UserMenu me={me} dark={dark} toggleTheme={() => setDark(!dark)} logout={logout} />
+            <UserMenu me={me} dark={dark} toggleTheme={() => setDark(!dark)} logout={logout} openProfile={() => go("profile")} />
           </div>
         </div>
       </header>
@@ -111,7 +113,7 @@ export default function App() {
   );
 }
 
-function UserMenu({ me, dark, toggleTheme, logout }: { me?: User; dark: boolean; toggleTheme: () => void; logout: () => void }) {
+function UserMenu({ me, dark, toggleTheme, logout, openProfile }: { me?: User; dark: boolean; toggleTheme: () => void; logout: () => void; openProfile: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), ref);
@@ -123,6 +125,7 @@ function UserMenu({ me, dark, toggleTheme, logout }: { me?: User; dark: boolean;
       {open && (
         <div className="menu-pop" role="menu">
           {me && <div className="menu-meta"><b>{me.name}</b><small>{me.email}</small></div>}
+          <button role="menuitem" onClick={() => { openProfile(); setOpen(false); }}><UserRound size={16} /> Profile</button>
           <button role="menuitem" onClick={() => { toggleTheme(); setOpen(false); }}>
             {dark ? <Sun size={16} /> : <Moon size={16} />} {dark ? "Light theme" : "Dark theme"}
           </button>
