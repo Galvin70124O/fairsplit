@@ -1,6 +1,7 @@
 import { app } from "./app.js";
 import { prisma } from "./lib/prisma.js";
 import { materialiseDue } from "./lib/recurring.js";
+import { cleanupExpiredDemos } from "./lib/demoWorkspace.js";
 
 app.listen(Number(process.env.PORT) || 4000, () => console.log("FairSplit API running"));
 
@@ -8,5 +9,10 @@ app.listen(Number(process.env.PORT) || 4000, () => console.log("FairSplit API ru
 const runRecurring = () => materialiseDue(prisma)
   .then(n => { if (n) console.log(`Recurring bills: created ${n}`); })
   .catch(e => console.error("Recurring bills failed:", e));
-runRecurring();
-setInterval(runRecurring, 60 * 60 * 1000).unref();
+// Expired demo workspaces are removed with all their data. Only isDemo users are ever selected.
+const runDemoCleanup = () => cleanupExpiredDemos(prisma)
+  .then(r => { if (r.users) console.log(`Demo cleanup: removed ${r.workspaces} workspaces (${r.users} users)`); })
+  .catch(e => console.error("Demo cleanup failed:", e));
+const hourly = () => { runDemoCleanup(); runRecurring(); };
+hourly();
+setInterval(hourly, 60 * 60 * 1000).unref();

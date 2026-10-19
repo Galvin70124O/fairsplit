@@ -14,7 +14,8 @@ Budget-aware expense manager for hostel students (college project).
 - Tests: `npm test` runs the unit tests (Vitest from `server/`: `server/src/**/*.test.ts` and `client/src/split.test.ts`). `npm run test:api` runs supertest API tests (`server/test/*.api.test.ts`) against `TEST_DATABASE_URL` only. They skip without it, and `server/test/guard.ts` refuses to run if it matches `DATABASE_URL` (env or `.env`). NEVER point them at Neon.
 - CI: `.github/workflows/ci.yml` (Node 22, postgres:16 service; `npm ci`, `prisma migrate deploy`, unit and API tests, build) runs on push and PRs to main.
 - Build: `npm run build`.
-- Demo data: `npm run db:demo` (after `npm run db:seed`) runs `prisma/demo-seed.ts`. It is idempotent (stable `demo-…` ids, upserts) and fails if any group's balances don't sum to zero. Demo logins, all with password `password123`: galvin@, charan@, harish@, arjun@, priya@, rahul@, sneha@example.com. Galvin is in every group.
+- Demo data: `npm run db:demo` builds a persistent local demo workspace on the fixed logins galvin@, charan@, harish@, arjun@, priya@, rahul@ and sneha@example.com (password `password123`), replacing the previous one, so reruns never duplicate anything. It uses the same `buildDemoWorkspace()` as the Admin page.
+- Admins: `ADMIN_EMAILS` (comma-separated, case-insensitive) in `.env` and on Render. Admins get Admin in the avatar menu.
 
 ## Status
 - Done: auth, groups (create/join by invite/owner removal/optimized transfers), expenses with equal/exact/percentage/shares/custom splits, dashboard, budget usage, categories, notifications; React UI with light/dark theme.
@@ -35,6 +36,12 @@ Budget-aware expense manager for hostel students (college project).
 - Done (2026-10-19): recurring bills (migration `recurring_bills`). `RecurringExpense` templates (dayOfMonth 1-28, participantValues) are created from Add expense > Repeats monthly. `materialiseDue()` (`server/src/lib/recurring.ts`) runs at start, hourly and lazily (group page, overview, recurring list). It is idempotent via the unique `Expense(recurringExpenseId, recurringPeriod)`, notifies members, and pauses a template if someone on it left. The group page has a Recurring bills section with Pause/Resume and Delete. The forecast prefers templates over description matching. Demo: Room 214 rent, mess and Wi-Fi are templates.
 - Fixed (2026-10-19): `optimizeSettlements` is deterministic (largest debt to largest credit, ties by id). Before, the suggestions depended on DB row order.
 - Done (2026-10-19): security. Login/register rate limit (10 per 15 min per IP, `AUTH_RATE_LIMIT` overrides; `trust proxy` set for Render), helmet (CSP checked against the prod build), 100 kB JSON limit, error responses without stacks or internal details (`server/src/middleware/errors.ts`). `app.ts` holds the app; `server.ts` listens and runs the scheduler.
+- Done (2026-10-19): admin-only demo mode (migration `demo_mode`: `User.isDemo`, `User.demoExpiresAt`).
+  - `server/src/lib/demoWorkspace.ts` builds a complete isolated workspace (7 demo users, Room 214 with 6 months and recurring bills, settled Goa trip, CSE group, budgets, payments, notifications) in memory, checks zero-sum, and writes it in one transaction (~1–2 s).
+  - Admin routes (`/api/admin/*`, 404 for non-admins): stats (real data only), create, list and delete demos. `POST /api/demo/reset` is for demo users.
+  - The hourly job deletes expired workspaces (24 h); `deleteDemoUsers` refuses non-demo users and groups with outside members.
+  - Isolation: demo users can't join groups or change their password or UPI ID, real users can't join demo groups, and `@demo.fairsplit` emails can't register.
+  - Client: the Admin page opens a demo in a new tab via `/#demo=<token>`, which moves into that tab's sessionStorage (`api.ts`), so the admin tab stays signed in. A demo banner offers Reset and Exit.
 - Security note: the JWT is kept in `localStorage`, so any XSS could read it. The next step is an httpOnly, Secure, SameSite cookie (plus CSRF protection) instead of the Authorization header.
 - Not started: real OCR for receipts (returns "not configured"), real AI provider (data-based fallback only), group ownership transfer, httpOnly-cookie auth.
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.

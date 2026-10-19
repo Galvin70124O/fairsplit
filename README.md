@@ -16,6 +16,7 @@ Live: https://fairsplit-hw7i.onrender.com
 - **Overview:** what you're owed and what you owe across groups, budget use, a 6-month spending chart, recent expenses and balances by group.
 - **Expenses:** search and filter by group, category and month, edit or delete (payer or group owner only), with paged lists grouped by month.
 - **Profile:** name, UPI ID and password.
+- **Demo mode (admins only):** the Admin page launches a complete sample workspace in a new tab, for showing FairSplit to people. Each workspace is isolated, expires after 24 hours and can be reset from its banner.
 
 ## Stack
 
@@ -28,10 +29,11 @@ On Windows PowerShell, use `npm.cmd` instead of `npm`.
 1. Copy `.env.example` to `.env`, set `DATABASE_URL` and a long `JWT_SECRET`.
 2. Start Postgres (`docker compose up -d postgres`) or point `DATABASE_URL` at an existing database.
 3. `npm install`, then `npm run db:generate` and `npx prisma migrate deploy`.
-4. Seed: `npm run db:seed`, then optionally `npm run db:demo` for six months of realistic demo data. It's idempotent, so it's safe to rerun.
-5. `npm run dev`. The client runs on http://localhost:5173 and the API on http://localhost:4000/health.
+4. Seed: `npm run db:seed`, then optionally `npm run db:demo` for a local demo workspace with six months of realistic data. Rerunning it replaces the previous one.
+5. Optional: set `ADMIN_EMAILS` in `.env` to your email to see the Admin page, which can launch per-session demo workspaces.
+6. `npm run dev`. The client runs on http://localhost:5173 and the API on http://localhost:4000/health.
 
-Demo logins (password `password123`): `galvin@example.com` (in every group), plus `arjun`, `priya`, `rahul`, `sneha`, `charan` and `harish` `@example.com`. Demo UPI IDs end in `@fairsplit`, which isn't a real bank handle, so no real payment can be made to them.
+Local demo logins after `npm run db:demo` (password `password123`): `galvin@example.com` (in every group), plus `arjun`, `priya`, `rahul`, `sneha`, `charan` and `harish` `@example.com`. On the live site there are no shared demo logins: an admin launches a fresh workspace from the Admin page instead. Demo UPI IDs end in `@fairsplit`, which isn't a real bank handle, so no real payment can be made to them.
 
 ## Tests
 
@@ -50,7 +52,7 @@ CI runs all of the above on every push and pull request to `main`, against a fre
 
 ## Deployment
 
-Render runs `render.yaml`: `npm install --include=dev && npx prisma generate && npm run build`, then `npx prisma migrate deploy && npm run start -w server`. The Express server also serves `client/dist`. Set `DATABASE_URL` and `JWT_SECRET` in Render's environment. Never commit `.env`.
+Set `ADMIN_EMAILS` on Render to the admins' emails. Render runs `render.yaml`: `npm install --include=dev && npx prisma generate && npm run build`, then `npx prisma migrate deploy && npm run start -w server`. The Express server also serves `client/dist`. Set `DATABASE_URL` and `JWT_SECRET` in Render's environment. Never commit `.env`.
 
 ## Security
 

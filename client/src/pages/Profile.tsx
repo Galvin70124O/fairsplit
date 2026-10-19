@@ -49,16 +49,16 @@ export default function Profile({ onSaved }: { onSaved: (u: any) => void }) {
               <input required minLength={2} maxLength={80} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
             </label>
             <label className="field"><span>UPI ID <span className="hint">(optional)</span></span>
-              <input value={f.upiId} placeholder="yourname@okhdfcbank" autoCapitalize="none" spellCheck={false} aria-invalid={upiInvalid}
+              <input value={f.upiId} placeholder="yourname@okhdfcbank" autoCapitalize="none" spellCheck={false} aria-invalid={upiInvalid} disabled={me.isDemo}
                 onChange={e => setF({ ...f, upiId: e.target.value })} />
-              <span className={upiInvalid ? "error" : "hint"}>{upiInvalid ? "Enter a UPI ID in the form name@bank." : "Group members see this so they can pay you with any UPI app."}</span>
+              <span className={upiInvalid ? "error" : "hint"}>{me.isDemo ? "Demo accounts keep a fake @fairsplit UPI ID, so no real money can be sent to them." : upiInvalid ? "Enter a UPI ID in the form name@bank." : "Group members see this so they can pay you with any UPI app."}</span>
             </label>
             <ErrorText text={err} />
             <div><button className="btn primary" disabled={busy === "profile" || upiInvalid}>{busy === "profile" ? "Saving…" : "Save changes"}</button></div>
           </form>
         </section>
 
-        <section className="section">
+        {me.isDemo ? <p className="hint section">Demo accounts don't have a password. They're opened from the Admin page and deleted when they expire.</p> : <section className="section">
           <div className="section-head"><h2>Password</h2></div>
           <form className="panel panel-pad settings-form" onSubmit={changePassword}>
             <label className="field">Current password
@@ -75,7 +75,7 @@ export default function Profile({ onSaved }: { onSaved: (u: any) => void }) {
             <ErrorText text={pwErr} />
             <div><button className="btn" disabled={busy === "password" || pwMismatch || pw.newPassword.length < 8 || !pw.currentPassword}>{busy === "password" ? "Changing…" : "Change password"}</button></div>
           </form>
-        </section>
+        </section>}
       </div>
     </>
   );

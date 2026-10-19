@@ -3,7 +3,7 @@ import { ReactNode, RefObject, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-export type User = { id: string; name: string; email: string };
+export type User = { id: string; name: string; email: string; isAdmin?: boolean; isDemo?: boolean; demoExpiresAt?: string | null; upiId?: string | null };
 
 export const money = (paise = 0) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
@@ -41,7 +41,7 @@ export function LogoMark({ size = 22 }: { size?: number }) {
 export const Logo = ({ size }: { size?: number }) => <span className="logo"><LogoMark size={size} />FairSplit</span>;
 
 export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
-  const initials = name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  const initials = name.split(" ").filter(w => /^[\p{L}\p{N}]/u.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase(); // "Galvin (Demo)" -> "G"
   return <span className="avatar" title={name} style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}>{initials}</span>;
 }
 

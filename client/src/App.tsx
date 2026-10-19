@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Home, LogOut, Moon, PiggyBank, Plus, ReceiptIndianRupee, Sun, UserRound, Users } from "lucide-react";
-import { api, getToken } from "./api";
+import { Bell, Home, LogOut, Moon, PiggyBank, Plus, ReceiptIndianRupee, ShieldCheck, Sun, UserRound, Users } from "lucide-react";
+import { api, clearSession, getToken, isDemoSession, setDemoToken } from "./api";
 import { Avatar, LogoMark, User, useDismiss } from "./ui";
 import AddExpense from "./AddExpense";
 import Auth from "./pages/Auth";
@@ -12,6 +12,7 @@ import Expenses from "./pages/Expenses";
 import Budgets from "./pages/Budgets";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
+import Admin from "./pages/Admin";
 
 const NAV = [
   { id: "dashboard", icon: Home, label: "Overview" },
@@ -54,7 +55,7 @@ export default function App() {
   useEffect(() => {
     if (!ready) return;
     if (window.location.pathname !== "/") window.history.replaceState(null, "", "/");
-    api("/auth/me").then(setMe).catch(() => { localStorage.removeItem("fairsplit_token"); setReady(false); });
+    api("/auth/me").then(setMe).catch(() => { clearSession(); setReady(false); });
   }, [ready]);
 
   const navigate = (p: PublicPath) => { window.history.pushState(null, "", p); setPath(p); window.scrollTo(0, 0); };
@@ -62,7 +63,13 @@ export default function App() {
   const openGroup = (id: string) => { setGroupId(id); go("group"); };
   const editExpense = (id: string) => { setEditId(id); go("edit"); };
   // Reset navigation too, so the next account doesn't land on the previous user's group.
-  const logout = () => { localStorage.removeItem("fairsplit_token"); setMe(undefined); setPage("dashboard"); setGroupId(""); setReady(false); navigate("/"); };
+  const logout = () => {
+    const demo = isDemoSession();
+    clearSession(); setMe(undefined); setPage("dashboard"); setGroupId(""); setReady(false);
+    // A demo tab was opened by the Admin page: close it; if the browser won't, show the landing page.
+    if (demo) window.close();
+    navigate("/");
+  };
 
   if (!ready) {
     return path === "/"
@@ -80,10 +87,12 @@ export default function App() {
     page === "edit" ? <AddExpense key={editId} go={go} groupId="" select={setGroupId} expenseId={editId} /> :
     page === "budgets" ? <Budgets /> :
     page === "profile" ? <Profile onSaved={u => setMe(u)} /> :
+    page === "admin" && me?.isAdmin ? <Admin /> :
     <Notifications />;
 
   return (
     <>
+      {me?.isDemo && <DemoBanner expiresAt={me.demoExpiresAt} onExit={logout} />}
       <header className="header">
         <div className="header-inner">
           <button className="logo link-reset" onClick={() => go("dashboard")} aria-label="FairSplit overview"><LogoMark /><span>FairSplit</span></button>
@@ -95,7 +104,7 @@ export default function App() {
           <div className="header-actions">
             <button className="btn primary sm" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
             <button className={`icon-btn${page === "notifications" ? " on" : ""}`} onClick={() => go("notifications")} aria-label="Notifications"><Bell size={18} /></button>
-            <UserMenu me={me} dark={dark} toggleTheme={() => setDark(!dark)} logout={logout} openProfile={() => go("profile")} />
+            <UserMenu me={me} dark={dark} toggleTheme={() => setDark(!dark)} logout={logout} openProfile={() => go("profile")} openAdmin={() => go("admin")} />
           </div>
         </div>
       </header>
@@ -113,7 +122,7 @@ export default function App() {
   );
 }
 
-function UserMenu({ me, dark, toggleTheme, logout, openProfile }: { me?: User; dark: boolean; toggleTheme: () => void; logout: () => void; openProfile: () => void }) {
+function UserMenu({ me, dark, toggleTheme, logout, openProfile, openAdmin }: { me?: User; dark: boolean; toggleTheme: () => void; logout: () => void; openProfile: () => void; openAdmin: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), ref);
@@ -126,12 +135,33 @@ function UserMenu({ me, dark, toggleTheme, logout, openProfile }: { me?: User; d
         <div className="menu-pop" role="menu">
           {me && <div className="menu-meta"><b>{me.name}</b><small>{me.email}</small></div>}
           <button role="menuitem" onClick={() => { openProfile(); setOpen(false); }}><UserRound size={16} /> Profile</button>
+          {me?.isAdmin && <button role="menuitem" onClick={() => { openAdmin(); setOpen(false); }}><ShieldCheck size={16} /> Admin</button>}
           <button role="menuitem" onClick={() => { toggleTheme(); setOpen(false); }}>
             {dark ? <Sun size={16} /> : <Moon size={16} />} {dark ? "Light theme" : "Dark theme"}
           </button>
-          <button role="menuitem" onClick={logout}><LogOut size={16} /> Sign out</button>
+          <button role="menuitem" onClick={logout}><LogOut size={16} /> {me?.isDemo ? "Exit demo" : "Sign out"}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Slim bar across the top of a demo workspace. */
+function DemoBanner({ expiresAt, onExit }: { expiresAt?: string | null; onExit: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const hours = expiresAt ? Math.max(1, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 3600e3)) : 24;
+  async function reset() {
+    setBusy(true);
+    try { const r = await api("/demo/reset", { method: "POST" }); setDemoToken(r.token); window.location.reload(); }
+    catch { setBusy(false); }
+  }
+  return (
+    <div className="demo-banner" role="status">
+      <span><b>Demo workspace</b> · resets in {hours}h</span>
+      <span className="demo-actions">
+        <button className="link" onClick={reset} disabled={busy}>{busy ? "Resetting…" : "Reset demo"}</button>
+        <button className="link" onClick={onExit}>Exit demo</button>
+      </span>
     </div>
   );
 }

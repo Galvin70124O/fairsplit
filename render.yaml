@@ -15,3 +15,5 @@ services:
         sync: false   # paste your Neon connection string when Render asks
       - key: JWT_SECRET
         generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false   # comma-separated admin emails; set in the Render dashboard

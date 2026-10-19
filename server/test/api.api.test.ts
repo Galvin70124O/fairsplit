@@ -181,6 +181,115 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("admin-only demo mode", () => {
+    let admin: U;
+    const demoMe = (token: string) => request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
+    const asToken = (token: string) => as({ token, id: "", name: "demo" });
+    beforeAll(async () => {
+      // Same admin account on every run (fresh or reused test database).
+      const reg = await request(app).post("/api/auth/register").send({ name: "Admin", email: "api-admin@test.local", password: "password123" });
+      const tok = reg.status === 201 ? reg.body.token : (await request(app).post("/api/auth/login").send({ email: "api-admin@test.local", password: "password123" })).body.token;
+      admin = { token: tok, id: (await demoMe(tok)).body.id, name: "Admin" };
+    });
+
+    it("admin routes are 404 for non-admins and 401 for anonymous users", async () => {
+      expect((await demoMe(admin.token)).body.isAdmin).toBe(true);
+      expect((await as(users.Owner).get("/api/auth/me")).body.isAdmin).toBe(false);
+      expect((await as(users.Owner).get("/api/admin/stats")).status).toBe(404);
+      expect((await as(users.Owner).get("/api/admin/demos")).status).toBe(404);
+      expect((await as(users.Owner).post("/api/admin/demo")).status).toBe(404);
+      expect((await as(users.Owner).del("/api/admin/demos/x")).status).toBe(404);
+      expect((await request(app).get("/api/admin/stats")).status).toBe(401);
+    });
+
+    it("creates a complete workspace with zero-sum balances, and stats exclude it", async () => {
+      const before = (await as(admin).get("/api/admin/stats")).body;
+      const r = await as(admin).post("/api/admin/demo");
+      expect(r.status).toBe(201);
+      expect(r.body.counts).toMatchObject({ users: 7, groups: 3, members: 12, expenses: 91, templates: 3, budgets: 4 });
+      const me = (await demoMe(r.body.token)).body;
+      expect(me).toMatchObject({ name: "Galvin (Demo)", isDemo: true, isAdmin: false, upiId: "galvin.demo@fairsplit" });
+      expect(new Date(me.demoExpiresAt).getTime() - Date.now()).toBeGreaterThan(23.9 * 3600e3);
+      const groups = (await asToken(r.body.token).get("/api/groups")).body;
+      expect(groups.map((g: any) => g.name).sort()).toEqual(["CSE Project Team", "Goa Trip – Sept", "Room 214"]);
+      for (const g of groups) {
+        const st = (await asToken(r.body.token).get(`/api/groups/${g.id}/settlements`)).body;
+        expect(Object.values(st.balances).reduce((x: number, y: any) => x + y, 0)).toBe(0);
+        if (g.name.startsWith("Goa")) expect(st.transfers).toEqual([]); // fully settled
+      }
+      expect((await as(admin).get("/api/admin/stats")).body).toMatchObject({ users: before.users, groups: before.groups, expenses: before.expenses });
+      expect((await as(admin).get("/api/admin/demos")).body.some((d: any) => d.userId === me.id)).toBe(true);
+    });
+
+    it("keeps two workspaces apart", async () => {
+      const a = (await as(admin).post("/api/admin/demo")).body.token, b = (await as(admin).post("/api/admin/demo")).body.token;
+      const ga = (await asToken(a).get("/api/groups")).body, gb = (await asToken(b).get("/api/groups")).body;
+      expect(ga.some((g: any) => gb.some((x: any) => x.id === g.id))).toBe(false);
+      expect((await asToken(b).get(`/api/groups/${ga[0].id}`)).status).toBe(404);
+      expect((await asToken(b).post("/api/groups/join", { inviteCode: ga[0].inviteCode })).status).toBe(403);
+    });
+
+    it("blocks demo users from real groups, real users from demo groups, and demo password/UPI changes", async () => {
+      const real = await groupWith(users.Owner, []);
+      const demo = (await as(admin).post("/api/admin/demo")).body.token;
+      expect((await asToken(demo).post("/api/groups/join", { inviteCode: real.inviteCode })).status).toBe(403);
+      const demoGroup = (await asToken(demo).get("/api/groups")).body[0];
+      expect((await as(users.Member).post("/api/groups/join", { inviteCode: demoGroup.inviteCode })).status).toBe(404);
+      expect((await asToken(demo).patch("/api/auth/me", { name: "Galvin (Demo)", upiId: "me@okhdfc" })).status).toBe(403);
+      expect((await asToken(demo).post("/api/auth/password", { currentPassword: "x", newPassword: "whatever123" })).status).toBe(403);
+      expect((await request(app).post("/api/auth/register").send({ name: "Sneaky", email: `x-${run}@demo.fairsplit`, password: "password123" })).status).toBe(400);
+    });
+
+    it("a demo user is never an admin, even if their email is listed", async () => {
+      const demo = (await as(admin).post("/api/admin/demo")).body.token;
+      const email = (await demoMe(demo)).body.email;
+      const saved = process.env.ADMIN_EMAILS;
+      process.env.ADMIN_EMAILS = `${saved},${email}`;
+      try {
+        expect((await demoMe(demo)).body.isAdmin).toBe(false);
+        expect((await asToken(demo).get("/api/admin/stats")).status).toBe(404);
+      } finally { process.env.ADMIN_EMAILS = saved; }
+    });
+
+    it("reset replaces the workspace and returns a working token", async () => {
+      const first = (await as(admin).post("/api/admin/demo")).body.token;
+      const oldId = (await demoMe(first)).body.id;
+      const r = await asToken(first).post("/api/demo/reset");
+      expect(r.status).toBe(200);
+      expect((await demoMe(first)).status).toBe(401); // the old workspace is gone
+      const now = (await demoMe(r.body.token)).body;
+      expect(now.isDemo).toBe(true);
+      expect(now.id).not.toBe(oldId);
+      expect((await as(users.Owner).post("/api/demo/reset")).status).toBe(403); // real users can't reset
+    });
+
+    it("cleanup removes only expired demo workspaces, never real data", async () => {
+      const { cleanupExpiredDemos } = await import("../src/lib/demoWorkspace.js");
+      const keep = (await as(admin).post("/api/admin/demo")).body.token, gone = (await as(admin).post("/api/admin/demo")).body.token;
+      const suffix = (await demoMe(gone)).body.email.replace(/^demo/, ""); // "-<key>@demo.fairsplit"
+      await prisma.user.updateMany({ where: { email: { endsWith: suffix } }, data: { demoExpiresAt: new Date(Date.now() - 1000) } });
+      // A real user with an ancient expiry date must still never be touched (isDemo stays false).
+      await prisma.user.update({ where: { id: users.Owner.id }, data: { demoExpiresAt: new Date(0) } });
+      const realExpenses = await prisma.expense.count({ where: { payer: { isDemo: false } } });
+      const r = await cleanupExpiredDemos(prisma);
+      expect(r.users).toBeGreaterThanOrEqual(7);
+      expect((await demoMe(gone)).status).toBe(401);
+      expect(await prisma.user.count({ where: { email: { endsWith: suffix } } })).toBe(0);
+      expect((await demoMe(keep)).status).toBe(200);
+      expect((await as(users.Owner).get("/api/auth/me")).status).toBe(200);
+      expect(await prisma.expense.count({ where: { payer: { isDemo: false } } })).toBe(realExpenses);
+      await prisma.user.update({ where: { id: users.Owner.id }, data: { demoExpiresAt: null } });
+    });
+
+    it("the admin can delete a workspace, but not a real user", async () => {
+      const t = (await as(admin).post("/api/admin/demo")).body.token;
+      const id = (await demoMe(t)).body.id;
+      expect((await as(admin).del(`/api/admin/demos/${id}`)).body.removedUsers).toBe(7);
+      expect((await demoMe(t)).status).toBe(401);
+      expect((await as(admin).del(`/api/admin/demos/${users.Owner.id}`)).status).toBe(404);
+    });
+  });
+
   describe("security", () => {
     it("sends secure headers and hides the framework", async () => {
       const r = await request(app).get("/health");

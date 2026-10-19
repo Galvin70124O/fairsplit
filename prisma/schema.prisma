@@ -35,6 +35,8 @@ model User {
  passwordHash String
  currency String @default("INR")
  upiId String? // e.g. "name@okhdfc"; shown to group members so they can pay
+ isDemo Boolean @default(false) // per-session demo workspace user; never an admin, removed when it expires
+ demoExpiresAt DateTime?
  createdAt DateTime @default(now())
  groupsOwned Group[] @relation("Owner")
  memberships GroupMember[]
