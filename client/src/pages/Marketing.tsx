@@ -185,7 +185,7 @@ export function Features(nav: Nav) {
         </Feature>
         <Feature id="f-settle" flip title="Settle with the fewest payments" art={<Art>
           <HandoffCard from={side("r")} to={side("p")} amountCents={62000} meta="Fewest payments: 3 for this group of 4" />
-          <HandoffCard from={side("s")} to={side("p")} amountCents={41050} status="PENDING" meta="UPI · waiting for Priya to confirm" />
+          <HandoffCard from={side("s")} to={side("p")} amountCents={41050} status="PENDING" meta="UPI · waiting for you to confirm" />
         </Art>}>
           <p>FairSplit nets every balance in the group and suggests who pays whom. Four people never need more than three payments, however many bills there were.</p>
           <ul><li>The receiver confirms before balances change</li><li>Every payment keeps its stamp in the history</li></ul>
