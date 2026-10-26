@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma.js";
 import { SESSION_COOKIE } from "../lib/session.js";
+import { verifyToken } from "../lib/token.js";
 
 /**
  * Normal users are signed in by the httpOnly session cookie. A Bearer token is accepted only for demo users:
@@ -15,9 +15,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     const bearer = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
     const token = bearer ?? req.cookies?.[SESSION_COOKIE];
     if (!token) return res.status(401).json({ error: "Authentication required" });
-    let payload: NonNullable<Request["auth"]>;
-    try { payload = jwt.verify(token, process.env.JWT_SECRET || "development-secret") as never; }
-    catch { return res.status(401).json({ error: "Invalid or expired session" }); }
+    const payload = verifyToken(token);
+    if (!payload) return res.status(401).json({ error: "Invalid or expired session" });
     if (bearer) {
       const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { isDemo: true } });
       if (!user?.isDemo) return res.status(401).json({ error: "Please sign in again" });

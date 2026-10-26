@@ -94,6 +94,33 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       expect(hint).not.toMatch(/HttpOnly/);
       expect((await request(app).get("/api/auth/me").set("Cookie", "fs_signed_in=1")).status).toBe(401);
     });
+    it("the hint cookie lives as long as the session, comes back on /me and on page loads, and goes on logout", async () => {
+      const login = await anon.post("/api/auth/login", { email: `member.${run}@test.local`, password: "password123" });
+      const set = ([] as string[]).concat(login.headers["set-cookie"] ?? []);
+      const age = (name: string) => set.find(c => c.startsWith(`${name}=`))?.match(/Max-Age=(\d+)/)?.[1];
+      expect(age("fs_session")).toBe("604800");
+      expect(age("fs_signed_in")).toBe(age("fs_session"));
+      const session = cookieOf(login)!;
+      const exp = JSON.parse(Buffer.from(session.split(".")[1], "base64url").toString()).exp * 1000;
+      const hintFrom = (r: request.Response) => ([] as string[]).concat(r.headers["set-cookie"] ?? []).find(c => c.startsWith("fs_signed_in="));
+      const expiresOf = (c?: string) => new Date(c?.match(/Expires=([^;]+)/)?.[1] ?? 0).getTime();
+      // A successful /me (cookie session) sets the hint again, expiring with the session token.
+      const me = await request(app).get("/api/auth/me").set("Cookie", session);
+      expect(me.status).toBe(200);
+      expect(hintFrom(me)).toMatch(/^fs_signed_in=1;/);
+      expect(Math.abs(expiresOf(hintFrom(me)) - exp)).toBeLessThan(1000);
+      // A page load with a valid session but no hint gets the hint back...
+      const page = await request(app).get("/groups").set("Accept", "text/html").set("Cookie", session);
+      expect(hintFrom(page)).toMatch(/^fs_signed_in=1;/);
+      expect(Math.abs(expiresOf(hintFrom(page)) - exp)).toBeLessThan(1000);
+      // ...one with the hint already set is left alone...
+      expect(hintFrom(await request(app).get("/").set("Accept", "text/html").set("Cookie", `${session}; fs_signed_in=1`))).toBeUndefined();
+      // ...and a leftover hint (or a bad session cookie) without a valid session is cleared.
+      expect(hintFrom(await request(app).get("/").set("Accept", "text/html").set("Cookie", "fs_signed_in=1"))).toMatch(/^fs_signed_in=;.*Expires=Thu, 01 Jan 1970/);
+      expect(hintFrom(await request(app).get("/").set("Accept", "text/html").set("Cookie", "fs_session=forged; fs_signed_in=1"))).toMatch(/^fs_signed_in=;/);
+      // Assets and API calls don't touch it.
+      expect(hintFrom(await request(app).get("/assets/x.js").set("Accept", "*/*").set("Cookie", session))).toBeUndefined();
+    });
     it("/me works with the cookie and is 401 without it", async () => {
       expect((await as(users.Member).get("/api/auth/me")).body.id).toBe(users.Member.id);
       expect((await request(app).get("/api/auth/me")).status).toBe(401);
