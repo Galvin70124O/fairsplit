@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import ExpenseMenu from "../ExpenseMenu";
-import { Empty, ErrorText, MonthRow, PageHead, SkeletonRows, User, byMonth, money, shortDate } from "../ui";
+import { Coffee, SearchX } from "lucide-react";
+import ReceiptCard from "../Receipt";
+import { Empty, ErrorText, MonthLabel, PageHead, SkeletonCards, User, byMonth, money } from "../ui";
 
 const PAGE = 15;
 
@@ -47,7 +48,7 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
 
   return (
     <>
-      <PageHead title="Expenses" sub="Everything you paid for or were included in." />
+      <PageHead title="Expenses" sub="Every bill you paid for or were part of." />
       <div className="filters" role="search">
         <input type="search" placeholder="Search descriptions" aria-label="Search descriptions" value={q.search} onChange={e => setQ({ ...q, search: e.target.value })} />
         <select aria-label="Group" value={q.groupId} onChange={e => setQ({ ...q, groupId: e.target.value })}>
@@ -61,51 +62,28 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
         <input type="month" aria-label="Month" value={q.month} onChange={e => setQ({ ...q, month: e.target.value })} />
       </div>
       <ErrorText text={err} />
-      <div className="panel">
-        {!x ? <SkeletonRows rows={6} cols={5} /> : x.length ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date</th><th>Description</th><th className="hide-sm">Category</th><th className="hide-sm">Group</th><th className="hide-sm">Paid by</th>
-                <th className="right hide-sm">Amount</th><th className="right">Your share</th><th className="col-menu"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {byMonth<any>(x).flatMap(([label, rows]) => [<MonthRow key={label} label={label} cols={8} />, ...rows.map(e => {
-                // The signed-in user's own share, not whoever happens to be listed first.
-                const mine = e.participants.find((p: any) => p.userId === me?.id)?.shareCents ?? 0;
-                const paidBy = e.payer.id === me?.id ? "You" : e.payer.name;
-                return (
-                  <tr key={e.id}>
-                    <td className="col-date">{shortDate(e.date)}</td>
-                    <td><span className="cell-main">{e.description}</span><span className="cell-sub">{e.category.name} · {e.group?.name ?? "Personal"} · {paidBy} paid {money(e.amountCents)}</span></td>
-                    <td className="hide-sm text-2">{e.category.name}</td>
-                    <td className="hide-sm text-2">{e.group?.name ?? "Personal"}</td>
-                    <td className="hide-sm text-2">{paidBy}</td>
-                    <td className="num hide-sm">{money(e.amountCents)}</td>
-                    <td className="num">{money(mine)}</td>
-                    <td className="col-menu"><ExpenseMenu expense={e} meId={me?.id} onEdit={onEdit} onDeleted={() => load(x.length)} /></td>
-                  </tr>
-                );
-              })])}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={2} className="text-2">{x.length < page.total ? `Showing ${x.length} of ${page.total} expenses` : `${page.total} expense${page.total === 1 ? "" : "s"}`}</td>
-                <td className="hide-sm" colSpan={4} /><td className="num"><b>{money(page.myShareCents)}</b></td><td />
-              </tr>
-            </tfoot>
-          </table>
-        ) : filtered
-          ? <Empty text="No expenses match these filters." action={<button className="link" onClick={() => setQ({ search: "", groupId: "", categoryId: "", month: "" })}>Clear filters</button>} />
-          : <Empty text="No expenses yet." action={<button className="link" onClick={() => go("add")}>Add an expense</button>} />}
-        {x && x.length < page.total && (
-          <div className="table-more">
-            <span className="muted">{page.total - x.length} older expense{page.total - x.length === 1 ? "" : "s"}</span>
-            <button className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show more"}</button>
+      {!x ? <SkeletonCards count={5} /> : x.length ? (
+        <>
+          <div className="receipts">
+            {byMonth<any>(x).map(([label, rows]) => (
+              <div key={label} className="receipts">
+                <MonthLabel label={label} />
+                {rows.map(e => <ReceiptCard key={e.id} expense={e} meId={me?.id} showGroup onEdit={onEdit} onDeleted={() => load(x.length)} />)}
+              </div>
+            ))}
           </div>
-        )}
-      </div>
+          <div className="panel list-foot">
+            <span className="text-2">{x.length < page.total ? `Showing ${x.length} of ${page.total} expenses` : `${page.total} expense${page.total === 1 ? "" : "s"}`} · your share <b className="num">{money(page.myShareCents)}</b></span>
+            {x.length < page.total && <button data-sound="click" className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : `Show older (${page.total - x.length})`}</button>}
+          </div>
+        </>
+      ) : (
+        <div className="panel">
+          {filtered
+            ? <Empty icon={SearchX} title="Nothing matches" text="No expenses match these filters." action={<button className="link" onClick={() => setQ({ search: "", groupId: "", categoryId: "", month: "" })}>Clear filters</button>} />
+            : <Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first one and FairSplit splits it to the paisa." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} />}
+        </div>
+      )}
     </>
   );
 }

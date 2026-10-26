@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { api } from "../api";
+import { MonitorPlay } from "lucide-react";
 import { Empty, ErrorText, Modal, PageHead, Skeleton, SkeletonRows, shortDate } from "../ui";
 import { useToast } from "../toast";
 
@@ -52,12 +53,12 @@ export default function Admin() {
   return (
     <>
       <PageHead title="Admin" sub="Real usage, and demo workspaces for showing FairSplit to people.">
-        <button className="btn primary" onClick={launch} disabled={launching}><ExternalLink size={16} /> {launching ? "Creating…" : "Launch demo workspace"}</button>
+        <button data-sound="click" className="btn primary" onClick={launch} disabled={launching}><ExternalLink size={16} /> {launching ? "Creating…" : "Launch demo workspace"}</button>
       </PageHead>
       <ErrorText text={err} />
-      <section className="summary admin-stats" aria-label="Real usage (demo data excluded)">
+      <section className="stat-row admin-stats" aria-label="Real usage (demo data excluded)">
         {([["Users", "users"], ["Groups", "groups"], ["Expenses", "expenses"], ["Settlements", "settlements"]] as const).map(([label, k]) => (
-          <div key={k}><span>{label}</span>{stats ? <strong className="num">{stats[k]}</strong> : <Skeleton w={48} h={28} />}<small>Real accounts only</small></div>
+          <div key={k} className="panel stat"><span>{label}</span>{stats ? <strong className="num">{stats[k]}</strong> : <Skeleton w={48} h={28} />}<small>Real accounts only</small></div>
         ))}
       </section>
 
@@ -78,13 +79,13 @@ export default function Admin() {
                 ))}
               </tbody>
             </table>
-          ) : <Empty text="No demo workspaces right now." action={<button className="link" onClick={launch}>Launch one</button>} />}
+          ) : <Empty icon={MonitorPlay} text="No demo workspaces right now." action={<button className="link" onClick={launch}>Launch one</button>} />}
         </div>
       </section>
 
       <Modal open={!!removing} title="Delete this demo workspace?" onClose={() => setRemoving(undefined)}
         footer={<>
-          <button className="btn" onClick={() => setRemoving(undefined)} data-autofocus>Cancel</button>
+          <button data-sound="click" className="btn" onClick={() => setRemoving(undefined)} data-autofocus>Cancel</button>
           <button className="btn danger" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete workspace"}</button>
         </>}>
         <p>Its 7 demo users, groups, expenses and payments are removed now. Any tab still showing it will be signed out.</p>

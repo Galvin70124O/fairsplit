@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { Empty, ErrorText, Modal, SkeletonRows, money, shortDate } from "./ui";
+import { Repeat } from "lucide-react";
+import { Empty, ErrorText, Modal, SkeletonCards, money, shortDate } from "./ui";
 import { useToast } from "./toast";
 
 type Template = {
@@ -37,38 +38,31 @@ export default function RecurringBills({ groupId, meId, ownerId, onChanged }: { 
     <section className="section">
       <div className="section-head"><h2>Recurring bills</h2><small>Added automatically each month</small></div>
       <div className="panel">
-        {!list ? <SkeletonRows rows={2} cols={4} /> : list.length ? (
-          <table className="table">
-            <thead><tr><th>Bill</th><th className="hide-sm">Next</th><th className="hide-sm">Paid by</th><th className="right">Your share</th><th className="right hide-sm">Amount</th><th className="right"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody>
-              {list.map(t => (
-                <tr key={t.id}>
-                  <td>
-                    <span className="cell-main">{t.description}</span>
-                    <span className="cell-sub">{t.active ? `Next ${shortDate(t.nextRunAt)}` : "Paused"} · {t.payer.id === meId ? "You pay" : `${t.payer.name} pays`} {money(t.amountCents)}</span>
-                  </td>
-                  <td className="hide-sm text-2">{t.active ? <>{shortDate(t.nextRunAt)} <span className="muted">· day {t.dayOfMonth}</span></> : <span className="badge">Paused</span>}</td>
-                  <td className="hide-sm text-2">{t.payer.id === meId ? "You" : t.payer.name}</td>
-                  <td className="num">{t.myShareCents ? money(t.myShareCents) : <span className="muted">Not in split</span>}</td>
-                  <td className="num hide-sm">{money(t.amountCents)}</td>
-                  <td className="right">
-                    {canEdit(t) && (
-                      <span className="row-buttons">
-                        <button className="btn sm" disabled={busy === t.id} onClick={() => toggle(t)}>{t.active ? "Pause" : "Resume"}</button>
-                        <button className="link small danger-link" onClick={() => setDeleting(t)}>Delete</button>
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <Empty text="No recurring bills. Tick Repeats monthly when you add an expense." />}
+        {!list ? <div className="panel-pad"><SkeletonCards count={2} /></div> : list.length ? (
+          <ul className="rows recur-list">
+            {list.map(t => (
+              <li key={t.id}>
+                <span className="note-icon pay" aria-hidden="true"><Repeat size={16} /></span>
+                <span className="grow">
+                  <b>{t.description}</b>
+                  <small>{t.active ? `Next ${shortDate(t.nextRunAt)} · day ${t.dayOfMonth}` : "Paused"} · {t.payer.id === meId ? "You pay" : `${t.payer.name} pays`} {money(t.amountCents)}</small>
+                </span>
+                {t.active ? (t.myShareCents ? <span className="pill">Your share {money(t.myShareCents)}</span> : <span className="pill">Not in split</span>) : <span className="badge warn">Paused</span>}
+                {canEdit(t) && (
+                  <span className="row-actions">
+                    <button data-sound="click" className="btn sm" disabled={busy === t.id} onClick={() => toggle(t)}>{t.active ? "Pause" : "Resume"}</button>
+                    <button className="btn sm ghost danger-link" onClick={() => setDeleting(t)}>Delete</button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : <Empty icon={Repeat} title="No recurring bills" text="Rent, mess and Wi-Fi can add themselves. Tick Repeats monthly when you add one." />}
       </div>
       <ErrorText text={err} />
       <Modal open={!!deleting} title="Stop this recurring bill?" onClose={() => setDeleting(undefined)}
         footer={<>
-          <button className="btn" onClick={() => setDeleting(undefined)} data-autofocus>Cancel</button>
+          <button data-sound="click" className="btn" onClick={() => setDeleting(undefined)} data-autofocus>Cancel</button>
           <button className="btn danger" onClick={remove} disabled={busy === deleting?.id}>Stop repeating</button>
         </>}>
         <p>{deleting?.description} won't be added again. Bills it already created stay in the group's expenses.</p>

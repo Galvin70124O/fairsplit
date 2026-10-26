@@ -17,7 +17,7 @@ const compact = (paise: number) =>
 /** A column with a rounded top and a square base. */
 function column(x: number, y: number, w: number, h: number, round: boolean) {
   if (h <= 0 || w <= 0) return "";
-  const r = round ? Math.min(3, h, w / 2) : 0;
+  const r = round ? Math.min(4, h, w / 2) : 0;
   return `M${x},${y + h}V${y + r}${r ? `A${r},${r} 0 0 1 ${x + r},${y}` : ""}H${x + w - r}${r ? `A${r},${r} 0 0 1 ${x + w},${y + r}` : ""}V${y + h}Z`;
 }
 // Spent: solid, rounded only when nothing is stacked above it.
@@ -53,8 +53,8 @@ export default function TrendChart({ trend }: { trend: Trend }) {
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
             <YAxis tickFormatter={compact} tickLine={false} axisLine={false} width={44} tickCount={4} allowDecimals={false} />
             <Tooltip content={<Tip />} cursor={{ className: "chart-cursor" } as any} isAnimationActive={false} />
-            <Bar dataKey="actual" stackId="m" maxBarSize={18} shape={ActualShape} isAnimationActive={false} />
-            <Bar dataKey="rest" stackId="m" maxBarSize={18} shape={RestShape} isAnimationActive={false} />
+            <Bar dataKey="actual" stackId="m" maxBarSize={22} shape={ActualShape} isAnimationActive={false} />
+            <Bar dataKey="rest" stackId="m" maxBarSize={22} shape={RestShape} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

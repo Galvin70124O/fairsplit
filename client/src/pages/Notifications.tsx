@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Empty, ErrorText, PageHead, SkeletonRows, shortDate } from "../ui";
+import { Bell, BellOff, HandCoins, PiggyBank, Repeat } from "lucide-react";
+import { Empty, ErrorText, PageHead, SkeletonCards, shortDate } from "../ui";
 
+const ICON: Record<string, typeof Bell> = { BUDGET_WARNING: PiggyBank, SETTLEMENT_REMINDER: HandCoins, PAYMENT_REMINDER: HandCoins, RECURRING_EXPENSE: Repeat };
 const KIND: Record<string, string> = {
   BUDGET_WARNING: "Budget",
   SETTLEMENT_REMINDER: "Payment",
@@ -15,23 +17,22 @@ export default function Notifications() {
   useEffect(() => { api("/notifications").then(setN).catch(e => setErr(e.message)); }, []);
   return (
     <>
-      <PageHead title="Notifications" sub="Budget warnings and payment updates from your groups." />
+      <PageHead title="Notifications" sub="Budget nudges and payment updates from your groups." />
       <ErrorText text={err} />
       <div className="panel">
-        {!n ? <SkeletonRows rows={3} cols={3} /> : n.length ? (
-          <table className="table">
-            <thead><tr><th>Date</th><th className="hide-sm">Type</th><th>Message</th></tr></thead>
-            <tbody>
-              {n.map(x => (
-                <tr key={x.id}>
-                  <td className="col-date">{shortDate(x.createdAt)}</td>
-                  <td className="hide-sm"><span className={`badge${x.type === "BUDGET_WARNING" ? " warn" : ""}`}>{KIND[x.type] ?? "Update"}</span></td>
-                  <td className="wrap-cell">{x.message}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <Empty text="No notifications. Budget warnings and payment updates will appear here." />}
+        {!n ? <div className="panel-pad"><SkeletonCards count={3} /></div> : n.length ? (
+          <ul className="rows note-list">
+            {n.map(x => {
+              const Icon = ICON[x.type] ?? Bell;
+              return (
+                <li key={x.id}>
+                  <span className={`note-icon${x.type === "BUDGET_WARNING" ? " warn" : x.type === "SETTLEMENT_REMINDER" ? " pay" : ""}`} aria-hidden="true"><Icon size={16} /></span>
+                  <span className="grow"><span>{x.message}</span><small>{KIND[x.type] ?? "Update"} · {shortDate(x.createdAt)}</small></span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <Empty icon={BellOff} title="All quiet" text="Budget nudges and payment updates from your groups will show up here." />}
       </div>
     </>
   );

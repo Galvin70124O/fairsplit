@@ -47,7 +47,7 @@ export default function ExpenseMenu({ expense, meId, ownerId, onEdit, onDeleted 
       )}
       <Modal open={confirming} title="Delete this expense?" onClose={() => setConfirming(false)}
         footer={<>
-          <button className="btn" onClick={() => setConfirming(false)} data-autofocus>Cancel</button>
+          <button data-sound="click" className="btn" onClick={() => setConfirming(false)} data-autofocus>Cancel</button>
           <button className="btn danger" disabled={deleting} onClick={remove}>{deleting ? "Deleting…" : "Delete expense"}</button>
         </>}>
         <p>{expense.description} ({money(expense.amountCents)}) will be removed for everyone in the split, and balances will be recalculated. This can't be undone.</p>

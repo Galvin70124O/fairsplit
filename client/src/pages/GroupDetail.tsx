@@ -1,13 +1,20 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, Coffee, Copy, Handshake, Plus, ReceiptText, Settings } from "lucide-react";
 import { api } from "../api";
-import ExpenseMenu from "../ExpenseMenu";
+import ReceiptCard from "../Receipt";
+import HandoffCard from "../Handoff";
 import UpiPay, { isDemoUpi } from "../UpiPay";
 import { GroupSettings, MemberExit } from "../GroupManage";
 import RecurringBills from "../RecurringBills";
-import { AvatarRow, Empty, ErrorText, Loading, Modal, MonthRow, PageHead, SkeletonRows, User, byMonth, money, shortDate } from "../ui";
+import { FairnessMeter, Shares, shareSlices } from "../Fairness";
+import {
+  Avatar, AvatarRow, BalancePill, Skeleton, Empty, ErrorText, Loading, MonthLabel, Modal, RingWithLegend, Segmented, SkeletonCards, Stamp, TabPanel, Tabs, User,
+  byMonth, memberColors, money, orderMembers, shortDate,
+} from "../ui";
+import { useToast } from "../toast";
+import { play } from "../feedback";
 
 const PAGE = 15;
-import { useToast } from "../toast";
 
 type Person = { id: string; name: string };
 type Payment = {
@@ -15,28 +22,30 @@ type Payment = {
   method: "UPI" | "CASH" | null; reference: string | null; createdAt: string; payer: Person; receiver: Person;
 };
 type Transfer = { from: string; to: string; amountCents: number };
+type Tab = "expenses" | "balances" | "settle" | "recurring";
 
-const STATUS: Record<Payment["status"], { label: string; tone: string }> = {
-  PENDING: { label: "Pending", tone: "warn" },
-  CONFIRMED: { label: "Confirmed", tone: "pos" },
-  REJECTED: { label: "Rejected", tone: "neg" },
-};
 const methodText = (p: Payment) => (p.method === "CASH" ? "Cash" : p.reference ? `UPI · ${p.reference}` : "UPI");
 
 export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
   const [g, setG] = useState<any>();
   const [s, setS] = useState<{ balances: Record<string, number>; transfers: Transfer[]; pending: Payment[] }>();
   const [history, setHistory] = useState<Payment[]>();
+  const [shares, setShares] = useState<Shares>();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [copied, setCopied] = useState(false);
   const [paying, setPaying] = useState<Transfer>();
+  const [tab, setTab] = useState<Tab>("expenses");
+  const tabsRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
 
+  // Resolves with the fresh settlements so callers can react to the group becoming settled.
   const loadMoney = () => Promise.all([
-    api(`/groups/${id}/settlements`).then(setS),
+    api(`/groups/${id}/settlements`).then(x => { setS(x); return x; }),
     api(`/groups/${id}/settlements/history`).then(setHistory),
-  ]).catch(e => setErr(e.message));
+    // Split ring + fairness: every expense in the last 3 UTC months, not just the loaded page.
+    api(`/groups/${id}/shares?months=3`).then(setShares),
+  ]).then(([x]) => x as { transfers: Transfer[]; pending: Payment[] }).catch(e => { setErr(e.message); return undefined; });
   const [more, setMore] = useState(false);
   const [manage, setManage] = useState<"settings" | { userId: string; name: string }>();
   // Expenses are paged (newest first); balances and suggested payments come from /settlements over ALL expenses.
@@ -58,19 +67,32 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
     loadMoney();
   }, [id]);
 
-  if (!id) return <Empty text="No group selected." action={<button className="link" onClick={() => go("groups")}>Back to groups</button>} />;
+  if (!id) return <Empty icon={ReceiptText} text="No group selected." action={<button className="link" onClick={() => go("groups")}>Back to groups</button>} />;
   if (err) return <ErrorText text={err} />;
   if (!g) return <Loading text="Loading group" />;
 
+  const members = orderMembers(g.members as any[]);
+  const colorOf = memberColors(members);
   const nameOf = (uid: string) => (uid === me?.id ? "You" : g.members.find((m: any) => m.userId === uid)?.user.name ?? "Someone");
+  const userOf = (uid: string) => g.members.find((m: any) => m.userId === uid)?.user;
   const balances = s?.balances ?? {};
   const transfers = s?.transfers ?? [];
   const pending = s?.pending ?? [];
-  const names: string[] = g.members.map((m: any) => m.user.name);
+  const myBalance = me ? balances[me.id] ?? 0 : 0;
+  const owner = g.ownerId === me?.id;
 
-  async function act(key: string, path: string, done: string, method = "POST") {
+  const myActions = transfers.filter(t => t.from === me?.id).length + pending.filter(p => p.receiverId === me?.id).length;
+
+  async function act(key: string, path: string, done: string, method = "POST", confirmed = false) {
     setBusy(key);
-    try { await api(path, { method }); toast(done); await loadMoney(); }
+    try {
+      await api(path, { method });
+      toast(done);
+      if (confirmed) play("clink");
+      const next = await loadMoney();
+      // A confirmed payment that squares the whole group gets the settled chime after the clink.
+      if (confirmed && next && !next.transfers.length && !next.pending.length) setTimeout(() => play("chime"), 160);
+    }
     catch (e: any) { toast(e.message, "error"); }
     finally { setBusy(""); }
   }
@@ -78,154 +100,168 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
   function copy() {
     navigator.clipboard?.writeText(g.inviteCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   }
+  function openSettle() {
+    setTab("settle");
+    requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
+  }
+
+  const side = (uid: string) => ({ name: userOf(uid)?.name ?? "Someone", label: nameOf(uid), color: colorOf(uid) });
 
   return (
     <>
-      <nav className="breadcrumb" aria-label="Breadcrumb"><button onClick={() => go("groups")}>Groups</button><span>/</span><span>{g.name}</span></nav>
-      <PageHead title={g.name} sub={
-        <span className="group-meta">
-          <span className="members-cell"><AvatarRow names={names} /><span>{names.join(", ")}</span></span>
-          <span className="sep" />
-          <span>Invite code <code>{g.inviteCode}</code> <button className="link" onClick={copy}>{copied ? "Copied" : "Copy"}</button></span>
-        </span>
-      }>
-        {g.ownerId === me?.id
-          ? <button className="btn" onClick={() => setManage("settings")}>Group settings</button>
-          : <button className="btn" onClick={() => me && setManage({ userId: me.id, name: me.name })}>Leave group</button>}
-      </PageHead>
+      <nav className="breadcrumb" aria-label="Breadcrumb"><button onClick={() => go("groups")}>Groups</button><span aria-hidden="true">/</span><span aria-current="page">{g.name}</span></nav>
 
-      <section className="section">
-        <div className="section-head"><h2>Suggested payments</h2><small>Fewest payments to settle the group</small></div>
-        <div className="panel">
-          {!s ? <SkeletonRows rows={2} cols={3} /> : transfers.length ? (
-            <ul className="rows">
-              {transfers.map(t => (
-                <li key={`${t.from}-${t.to}`}>
-                  <span className="grow">
-                    {nameOf(t.from)} {t.from === me?.id ? "pay" : "pays"} {t.to === me?.id ? "you" : nameOf(t.to)}
-                    {t.from === me?.id && isDemoUpi(g.members.find((m: any) => m.userId === t.to)?.user.upiId ?? "") && <small className="warn-text">Demo account: don't send real money</small>}
-                  </span>
-                  <span className={`num${t.from === me?.id ? " neg" : t.to === me?.id ? " pos" : ""}`}>{money(t.amountCents)}</span>
-                  {t.from === me?.id && (() => {
-                    const receiver = g.members.find((m: any) => m.userId === t.to)?.user;
-                    return (
-                      <span className="row-actions">
-                        {receiver?.upiId
-                          ? <UpiPay receiver={{ name: receiver.name, upiId: receiver.upiId }} amountCents={t.amountCents} groupName={g.name} onPaid={() => setPaying(t)} />
-                          : <span className="ask-upi">Ask {receiver?.name ?? "them"} to add a UPI ID</span>}
-                        <button className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>
-                      </span>
-                    );
-                  })()}
-                </li>
-              ))}
-            </ul>
-          ) : <Empty text="Everyone is settled up." />}
-        </div>
-      </section>
-
-      {pending.length > 0 && (
-        <section className="section">
-          <div className="section-head"><h2>Awaiting confirmation</h2><small>Balances update once the receiver confirms</small></div>
-          <div className="panel">
-            <ul className="rows">
-              {pending.map(p => {
-                const toMe = p.receiverId === me?.id, fromMe = p.payerId === me?.id;
-                return (
-                  <li key={p.id}>
-                    <span className="grow">
-                      <b>{(p.payerId === me?.id ? "You" : p.payer.name)} paid {toMe ? "you" : (p.receiverId === me?.id ? "You" : p.receiver.name)}</b>
-                      <small>{methodText(p)} · {shortDate(p.createdAt)}</small>
-                    </span>
-                    <span className="num">{money(p.amountCents)}</span>
-                    {toMe && <span className="row-actions">
-                      <button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)}>Reject</button>
-                      <button className="btn sm primary" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`)}>Confirm</button>
-                    </span>}
-                    {fromMe && <span className="row-actions"><button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>Cancel</button></span>}
-                  </li>
-                );
-              })}
-            </ul>
+      <section className="panel group-hero" aria-label={`${g.name} summary`}>
+        <div style={{ minWidth: 0 }}>
+          <h1>{g.name}</h1>
+          <div className="group-meta">
+            <AvatarRow people={members.map((m: any) => ({ name: m.user.name, color: colorOf(m.userId) }))} size={26} />
+            <span>{members.length} member{members.length === 1 ? "" : "s"}</span>
+            <span>Invite code <code>{g.inviteCode}</code> <button className="link small" onClick={copy} aria-label="Copy invite code"><Copy size={13} style={{ verticalAlign: -2 }} /> {copied ? "Copied" : "Copy"}</button></span>
           </div>
-        </section>
-      )}
-
-      <section className="section">
-        <div className="section-head"><h2>Balances</h2></div>
-        <div className="panel">
-          <table className="table">
-            <thead><tr><th>Member</th><th className="hide-sm">Role</th><th className="right">Balance</th>{g.ownerId === me?.id && <th className="col-menu"><span className="sr-only">Actions</span></th>}</tr></thead>
-            <tbody>
-              {g.members.map((m: any) => (
-                <tr key={m.id}>
-                  <td><span className="cell-main">{m.user.name}{m.userId === me?.id ? " (you)" : ""}</span><span className="cell-sub">{m.role === "OWNER" ? "Owner" : "Member"}</span></td>
-                  <td className="hide-sm text-2">{m.role === "OWNER" ? "Owner" : "Member"}</td>
-                  <td className="num">{s ? <MemberBalance cents={balances[m.userId] ?? 0} /> : <span className="muted">…</span>}</td>
-                  {g.ownerId === me?.id && <td className="col-menu">{m.userId !== me?.id && <button className="link small" onClick={() => setManage({ userId: m.userId, name: m.user.name })}>Remove</button>}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="group-actions">
+            {s ? <BalancePill cents={myBalance} lg /> : null}
+            <button data-sound="click" className="btn primary sm" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
+            <button data-sound="click" className="btn sm" onClick={openSettle}><ArrowLeftRight size={15} /> Settle up</button>
+            {owner
+              ? <button data-sound="click" className="btn ghost sm" onClick={() => setManage("settings")}><Settings size={15} /> Group settings</button>
+              : <button data-sound="click" className="btn ghost sm" onClick={() => me && setManage({ userId: me.id, name: me.name })}>Leave group</button>}
+          </div>
         </div>
+        <div className="hero-side">
+          {!shares ? <Skeleton w={124} h={124} r={999} /> : shares.totalCents > 0
+            ? <RingWithLegend size={124} label={`Share of spending since ${shortDate(shares.from)}`} slices={shareSlices(shares, colorOf, me?.id)}
+                center={<span className="stack-8" style={{ gap: 0 }}><b className="num" style={{ fontFamily: "var(--font-display)", fontSize: 15 }}>{money(shares.totalCents).replace(/\.00$/, "")}</b><small className="muted">{shares.months} months</small></span>} />
+            : <p className="muted small" style={{ maxWidth: 200 }}>The split ring fills in once the group logs some spending.</p>}
+        </div>
+        {shares && <FairnessMeter s={shares} meId={me?.id} />}
       </section>
 
-      <section className="section">
-        <div className="section-head"><h2>Expenses</h2><small>{g._count.expenses} total</small></div>
-        <div className="panel">
+      <div ref={tabsRef}>
+        <Tabs id="group" label="Group sections" value={tab} onChange={setTab} sound tabs={[
+          { id: "expenses", label: "Expenses", count: g._count.expenses },
+          { id: "balances", label: "Balances" },
+          { id: "settle", label: "Settle up", count: myActions, tone: "warn" },
+          { id: "recurring", label: "Recurring" },
+        ]} />
+      </div>
+
+      {tab === "expenses" && (
+        <TabPanel id="group" tab="expenses">
           {g.expenses.length ? (
-            <table className="table">
-              <thead><tr><th>Date</th><th>Description</th><th className="hide-sm">Paid by</th><th className="right hide-sm">Amount</th><th className="right">Your share</th><th className="col-menu"><span className="sr-only">Actions</span></th></tr></thead>
-              <tbody>
-                {byMonth<any>(g.expenses).flatMap(([label, rows]) => [<MonthRow key={label} label={label} cols={6} />, ...rows.map((e: any) => {
-                  const mine = e.participants.find((p: any) => p.userId === me?.id)?.shareCents;
-                  const paidBy = e.payer.id === me?.id ? "You" : e.payer.name;
-                  return (
-                    <tr key={e.id}>
-                      <td className="col-date">{shortDate(e.date)}</td>
-                      <td><span className="cell-main">{e.description}</span><span className="cell-sub">{paidBy} paid {money(e.amountCents)}</span></td>
-                      <td className="hide-sm text-2">{paidBy}</td>
-                      <td className="num hide-sm">{money(e.amountCents)}</td>
-                      <td className="num">{mine === undefined ? <span className="muted">Not in split</span> : money(mine)}</td>
-                      <td className="col-menu"><ExpenseMenu expense={e} meId={me?.id} ownerId={g.ownerId} onEdit={onEdit} onDeleted={() => { loadGroup(g.expenses.length); loadMoney(); }} /></td>
-                    </tr>
-                  );
-                })])}
-              </tbody>
-            </table>
-          ) : <Empty text="No expenses in this group yet." action={<button className="link" onClick={() => go("add")}>Add the first one</button>} />}
+            <div className="receipts">
+              {byMonth<any>(g.expenses).map(([label, rows]) => (
+                <div key={label} className="receipts">
+                  <MonthLabel label={label} />
+                  {rows.map((e: any) => (
+                    <ReceiptCard key={e.id} expense={e} meId={me?.id} ownerId={g.ownerId} colorOf={colorOf} onEdit={onEdit}
+                      onDeleted={() => { loadGroup(g.expenses.length); loadMoney(); }} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : <div className="panel"><Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first bill and everyone's share is worked out for you."
+            action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add the first one</button>} /></div>}
           {g.expenses.length < g._count.expenses && (
-            <div className="table-more">
+            <div className="more-row">
               <span className="muted">Showing {g.expenses.length} of {g._count.expenses}</span>
-              <button className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show more"}</button>
+              <button data-sound="click" className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show older"}</button>
             </div>
           )}
-        </div>
-      </section>
+        </TabPanel>
+      )}
 
-      <RecurringBills groupId={id} meId={me?.id} ownerId={g.ownerId} onChanged={() => { loadGroup(g.expenses.length); loadMoney(); }} />
-
-      <section className="section">
-        <div className="section-head"><h2>Payment history</h2></div>
-        <div className="panel">
-          {!history ? <SkeletonRows rows={2} cols={4} /> : history.length ? (
-            <table className="table">
-              <thead><tr><th>Date</th><th>Payment</th><th className="hide-sm">Method</th><th className="right">Amount</th><th className="right">Status</th></tr></thead>
-              <tbody>
-                {history.map(p => (
-                  <tr key={p.id}>
-                    <td className="col-date">{shortDate(p.createdAt)}</td>
-                    <td><span className="cell-main">{(p.payerId === me?.id ? "You" : p.payer.name)} → {p.receiverId === me?.id ? "you" : (p.receiverId === me?.id ? "You" : p.receiver.name)}</span><span className="cell-sub">{methodText(p)}</span></td>
-                    <td className="hide-sm text-2">{methodText(p)}</td>
-                    <td className="num">{money(p.amountCents)}</td>
-                    <td className="right"><span className={`badge ${STATUS[p.status].tone}`}>{STATUS[p.status].label}</span></td>
-                  </tr>
+      {tab === "balances" && (
+        <TabPanel id="group" tab="balances">
+          <div className="section-head"><h2>Where everyone stands</h2><small>Every expense plus confirmed payments</small></div>
+          <div className="panel">
+            {!s ? <div className="panel-pad"><SkeletonCards count={2} /></div> : (
+              <ul className="rows">
+                {members.map((m: any) => (
+                  <li key={m.id} className="member-row">
+                    <Avatar name={m.user.name} size={36} color={colorOf(m.userId)} />
+                    <span className="grow"><b>{m.user.name}{m.userId === me?.id ? " (you)" : ""}</b><small>{m.role === "OWNER" ? "Owner" : "Member"}</small></span>
+                    <BalancePill cents={balances[m.userId] ?? 0} them={m.userId !== me?.id} />
+                    {owner && m.userId !== me?.id && <button className="link small danger-link" onClick={() => setManage({ userId: m.userId, name: m.user.name })}>Remove</button>}
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          ) : <Empty text="No payments recorded yet." />}
-        </div>
-      </section>
+              </ul>
+            )}
+          </div>
+        </TabPanel>
+      )}
+
+      {tab === "settle" && (
+        <TabPanel id="group" tab="settle">
+          <section className="section">
+            <div className="section-head"><h2>Suggested payments</h2><small>The fewest payments that square the group</small></div>
+            {!s ? <SkeletonCards count={2} /> : transfers.length ? (
+              <div className="handoffs">
+                {transfers.map(t => {
+                  const receiver = userOf(t.to);
+                  const fromMe = t.from === me?.id, toMe = t.to === me?.id;
+                  return (
+                    <HandoffCard key={`${t.from}-${t.to}`} from={side(t.from)} to={side(t.to)} amountCents={t.amountCents} mine={fromMe}
+                      tone={fromMe ? "neg" : toMe ? "pos" : undefined}
+                      meta={fromMe
+                        ? (receiver?.upiId ? (isDemoUpi(receiver.upiId) ? <span className="warn-text">Demo account: don't send real money.</span> : <>To {receiver.upiId}</>) : <span className="ask-upi">Ask {receiver?.name ?? "them"} to add a UPI ID, or pay in cash.</span>)
+                        : toMe ? `${nameOf(t.from)} will mark it paid, then you confirm.` : "Between the two of them."}>
+                      {fromMe && <>
+                        {receiver?.upiId && <UpiPay receiver={{ name: receiver.name, upiId: receiver.upiId }} amountCents={t.amountCents} groupName={g.name} onPaid={() => setPaying(t)} />}
+                        <button data-sound="click" className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>
+                      </>}
+                    </HandoffCard>
+                  );
+                })}
+              </div>
+            ) : <div className="panel"><Empty icon={Handshake} title="All square" text={`Nobody owes anybody in ${g.name}. Chai to celebrate?`} /></div>}
+          </section>
+
+          {pending.length > 0 && (
+            <section className="section">
+              <div className="section-head"><h2>Waiting for a thumbs-up</h2><small>Balances change once the receiver confirms</small></div>
+              <div className="handoffs">
+                {pending.map(p => {
+                  const toMe = p.receiverId === me?.id, fromMe = p.payerId === me?.id;
+                  return (
+                    <HandoffCard key={p.id} from={side(p.payerId)} to={side(p.receiverId)} amountCents={p.amountCents} status="PENDING"
+                      meta={`${methodText(p)} · ${shortDate(p.createdAt)}`}>
+                      {toMe && <>
+                        <button data-sound="click" className="btn sm primary" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`, "POST", true)}>Confirm</button>
+                        <button data-sound="click" className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)}>Reject</button>
+                      </>}
+                      {fromMe && <button data-sound="click" className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>Cancel payment</button>}
+                    </HandoffCard>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <section className="section">
+            <div className="section-head"><h2>Payment history</h2></div>
+            <div className="panel">
+              {!history ? <div className="panel-pad"><SkeletonCards count={2} /></div> : history.length ? (
+                <ul className="rows history-list">
+                  {history.map(p => (
+                    <li key={p.id}>
+                      <AvatarRow people={[side(p.payerId), side(p.receiverId)]} size={28} />
+                      <span className="grow"><b>{nameOf(p.payerId)} → {p.receiverId === me?.id ? "you" : nameOf(p.receiverId)}</b><small>{methodText(p)} · {shortDate(p.createdAt)}</small></span>
+                      <span className="hist-end"><span className="num">{money(p.amountCents)}</span><Stamp status={p.status} /></span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <Empty icon={ReceiptText} text="No payments recorded yet. They'll show up here with a stamp." />}
+            </div>
+          </section>
+        </TabPanel>
+      )}
+
+      {tab === "recurring" && (
+        <TabPanel id="group" tab="recurring">
+          <RecurringBills groupId={id} meId={me?.id} ownerId={g.ownerId} onChanged={() => { loadGroup(g.expenses.length); loadMoney(); }} />
+        </TabPanel>
+      )}
 
       {paying && (
         <PayModal transfer={paying} receiverName={nameOf(paying.to)} groupId={id}
@@ -238,13 +274,6 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
       )}
     </>
   );
-}
-
-/** Balance for a member row: "Gets back" / "Owes" read better than "Owed" from a third-person view. */
-function MemberBalance({ cents }: { cents: number }) {
-  if (cents > 0) return <span className="num pos">Gets back {money(cents)}</span>;
-  if (cents < 0) return <span className="num neg">Owes {money(-cents)}</span>;
-  return <span className="muted">Settled</span>;
 }
 
 function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
@@ -275,8 +304,8 @@ function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
   return (
     <Modal open title={`Record a payment to ${receiverName}`} onClose={onClose}
       footer={<>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="pay-form" className="btn primary" disabled={!valid || saving}>{saving ? "Saving…" : "Mark as paid"}</button>
+        <button type="button" data-sound="click" className="btn" onClick={onClose}>Cancel</button>
+        <button type="submit" form="pay-form" data-sound="click" className="btn primary" disabled={!valid || saving}>{saving ? "Saving…" : "Mark as paid"}</button>
       </>}>
       <form id="pay-form" className="modal-form" onSubmit={submit}>
         <label className="field">Amount (₹)
@@ -285,13 +314,7 @@ function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
         </label>
         <div className="field">
           <span>Method</span>
-          <div className="segmented" role="radiogroup" aria-label="Payment method" style={{ justifySelf: "start" }}>
-            {(["UPI", "CASH"] as const).map(m => (
-              <button type="button" key={m} role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>
-                {m === "UPI" ? "UPI" : "Cash"}
-              </button>
-            ))}
-          </div>
+          <div><Segmented label="Payment method" value={method} onChange={setMethod} options={[{ value: "UPI", label: "UPI" }, { value: "CASH", label: "Cash" }]} /></div>
         </div>
         {method === "UPI" && (
           <label className="field">UPI reference (optional)

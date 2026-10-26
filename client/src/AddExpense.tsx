@@ -1,11 +1,12 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
-import { ErrorText, Loading, PageHead } from "./ui";
+import { Check } from "lucide-react";
+import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, memberColor } from "./ui";
 import { useToast } from "./toast";
 import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
 type Person = { id: string; name: string; email?: string };
-type Props = { go: (page: string) => void; groupId: string; select?: (groupId: string) => void; expenseId?: string };
+type Props = { go: (page: string) => void; groupId: string; select?: (groupId: string) => void; expenseId?: string; sheet?: boolean; onClose?: () => void };
 type Prefill = { groupId: string; payerId: string; included: Record<string, boolean>; values: Record<string, string> };
 
 const money = (p = 0) =>
@@ -17,9 +18,12 @@ const MODE_HINT: Record<SplitMethod, string> = {
   PERCENTAGE: "Enter a percentage for each person. The percentages must add up to 100.",
   SHARES: "Enter a weight for each person, for example 2 for someone who had a double portion.",
 };
-const MODE_LABEL: Record<SplitMethod, [string, string]> = { EQUAL: ["Equal", "Equal"], EXACT: ["Exact amounts", "Exact"], PERCENTAGE: ["Percentages", "Percent"], SHARES: ["Shares", "Shares"] };
+const MODES: { value: SplitMethod; label: string; aria: string }[] = [
+  { value: "EQUAL", label: "Equal", aria: "Equal" }, { value: "PERCENTAGE", label: "%", aria: "Percentages" },
+  { value: "SHARES", label: "Shares", aria: "Shares" }, { value: "EXACT", label: "Exact", aria: "Exact amounts" },
+];
 
-export default function AddExpense({ go, groupId, select, expenseId }: Props) {
+export default function AddExpense({ go, groupId, select, expenseId, sheet, onClose }: Props) {
   const [cats, setCats] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [me, setMe] = useState<Person>();
@@ -169,141 +173,185 @@ export default function AddExpense({ go, groupId, select, expenseId }: Props) {
     }
   }
 
-  if (!loaded) return err ? <p className="error">{err}</p> : <Loading text="Loading expense…" />;
+
+  const title = expenseId ? "Edit expense" : "Add expense";
+  const cancel = () => (onClose ? onClose() : go(expenseId ? "expenses" : "dashboard"));
+  if (!loaded) {
+    const wait = err ? <p className="error">{err}</p> : <Loading text="Loading expense…" />;
+    return sheet ? <Modal open title={title} onClose={cancel}>{wait}</Modal> : wait;
+  }
 
   const nameFor = (m: Person) => `${m.name}${m.id === me?.id ? " (you)" : ""}`;
   const status = loadingMembers ? "Loading group members…" : !totalPaise ? "Enter an amount to see each share." : preview.error ?? preview.summary;
+  const colorOf = (id: string) => (isGroup ? memberColor(members.findIndex(m => m.id === id)) : "var(--brand)");
+  const groupName = groups.find(g => g.id === f.groupId)?.name ?? "Personal";
+  const saveLabel = saving ? "Saving…" : expenseId ? "Save changes" : "Save expense";
+  const dateLabel = f.date ? new Date(`${f.date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
+
+  const fields = (
+    <div className="form-body">
+      <label className="field full amount-field"><span>Amount</span>
+        <span className="amount-input">
+          <span className="rupee" aria-hidden="true">₹</span>
+          <input required type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0" aria-label="Amount in rupees"
+            value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} />
+        </span>
+      </label>
+      <label className="field full">What was it for?
+        <input required maxLength={160} placeholder="Chai and samosas" value={f.description} onChange={e => setF({ ...f, description: e.target.value })} />
+      </label>
+      <label className="field">Date
+        <input type="date" required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
+      </label>
+      <label className="field">Category
+        <select value={f.categoryId} onChange={e => setF({ ...f, categoryId: e.target.value })}>
+          {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <label className={`field${isGroup ? "" : " full"}`}>Group
+        <select value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })}>
+          <option value="">Personal (just me)</option>
+          {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+      </label>
+      {isGroup && (
+        <label className="field">Paid by
+          <select value={f.payerId} onChange={e => setF({ ...f, payerId: e.target.value })}>
+            {members.map(m => <option key={m.id} value={m.id}>{nameFor(m)}</option>)}
+          </select>
+        </label>
+      )}
+
+      {isGroup && (
+        <div className="form-split full">
+          <div className="split-head">
+            <h3>Split between</h3>
+            <Segmented label="Split type" options={MODES} value={f.splitMethod} onChange={setMode} sound />
+          </div>
+          <p className="hint">{MODE_HINT[f.splitMethod]}</p>
+          <div className="chips" role="group" aria-label="People in this split">
+            {members.map(m => {
+              const on = !!included[m.id];
+              return (
+                <button type="button" key={m.id} className="chip" aria-pressed={on} onClick={() => setIncluded({ ...included, [m.id]: !on })}>
+                  <Avatar name={m.name} size={28} color={colorOf(m.id)} />
+                  <span>{m.id === me?.id ? "You" : m.name.split(" ")[0]}</span>
+                  <span className="tick" aria-hidden="true">{on && <Check size={11} strokeWidth={3} />}</span>
+                </button>
+              );
+            })}
+          </div>
+          {f.splitMethod !== "EQUAL" && chosen.length > 0 && (
+            <div className="people">
+              {chosen.map(m => (
+                <div key={m.id} className="person">
+                  <span className="who">
+                    <Avatar name={m.name} size={28} color={colorOf(m.id)} /><span>{nameFor(m)}</span>
+                    {m.id === f.payerId && <span className="badge paid-tag">Paid</span>}
+                  </span>
+                  <input type="number" min="0" step={f.splitMethod === "SHARES" ? "any" : "0.01"} inputMode="decimal"
+                    aria-label={`${m.name} ${f.splitMethod === "PERCENTAGE" ? "percentage" : f.splitMethod === "EXACT" ? "amount" : "shares"}`}
+                    placeholder={f.splitMethod === "PERCENTAGE" ? "%" : f.splitMethod === "EXACT" ? "0.00" : "1"}
+                    value={values[m.id] ?? ""} onChange={e => setValues({ ...values, [m.id]: e.target.value })} />
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="split-head">
+            <span className={`split-status ${preview.error && totalPaise && !loadingMembers ? "error" : "ok"}`}>{status}</span>
+            {f.splitMethod !== "EQUAL" && chosen.length > 0 && totalPaise > 0 && (
+              <button type="button" className="link" onClick={splitEvenly}>Split evenly</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!expenseId && (
+        <div className="field full repeat">
+          <label className="check">
+            <input type="checkbox" checked={repeatDay !== null}
+              onChange={e => setRepeatDay(e.target.checked ? Math.min(28, Number(f.date.slice(8, 10)) || 1) : null)} />
+            <span>Repeats monthly</span>
+          </label>
+          {repeatDay !== null && (
+            <label className="inline-field">on day
+              <select value={repeatDay} onChange={e => setRepeatDay(Number(e.target.value))} aria-label="Day of month">
+                {Array.from({ length: 28 }, (_, i) => i + 1).map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+              of each month
+            </label>
+          )}
+          {repeatDay !== null && <span className="hint">This is the first bill. FairSplit adds the next one on day {repeatDay} of each month, split the same way, until you pause or delete it from the group page.</span>}
+        </div>
+      )}
+      <label className="field full"><span>Notes <span className="hint">(optional)</span></span>
+        <textarea value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
+      </label>
+    </div>
+  );
+
+  // The live per-person preview, styled as the receipt this expense will become.
+  const receipt = (
+    <aside className={`panel receipt-preview${sheet ? " in-sheet" : ""}`} aria-label="Receipt preview">
+      <div className="rp-head">
+        <small>Receipt preview</small>
+        <b>{f.description.trim() || (expenseId ? "Expense" : "New expense")}</b>
+        <span className="muted small">{groupName}{dateLabel && ` · ${dateLabel}`}</span>
+      </div>
+      <div className="perf" aria-hidden="true" />
+      <dl>
+        {(isGroup ? chosen : me ? [me] : []).map(m => (
+          <div key={m.id} style={{ display: "contents" }}>
+            <dt><Avatar name={m.name} size={20} color={colorOf(m.id)} />{nameFor(m)}</dt>
+            <dd>{totalPaise && !preview.error ? money(isGroup ? shareOf(m.id) : totalPaise) : "—"}</dd>
+          </div>
+        ))}
+        <dt className="total">Total</dt><dd className="total">{money(totalPaise)}</dd>
+      </dl>
+      {isGroup && totalPaise > 0 && !preview.error && chosen.some(m => m.id !== f.payerId) && (
+        <p className="note">
+          {payerName} gets back {money(totalPaise - shareOf(f.payerId))} from the others
+          {payerShares ? "." : `. ${payerName} isn't included in the split, so they cover the others in full.`}
+        </p>
+      )}
+      {afford && hasBudget && myShare > 0 && !expenseId && (
+        <p className="note">
+          Your share is {afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than all"} of your remaining
+          budget this month. {money(afford.remainingCents - myShare)} left after this.
+        </p>
+      )}
+      {!sheet && (
+        <div className="actions">
+          <ErrorText text={err} />
+          <button data-sound="click" className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+          <button type="button" data-sound="click" className="btn block" onClick={cancel}>Cancel</button>
+        </div>
+      )}
+    </aside>
+  );
+
+  if (sheet) {
+    return (
+      <Modal open wide title={title} onClose={cancel}
+        footer={<>
+          <button type="button" data-sound="click" className="btn" onClick={cancel}>Cancel</button>
+          <button type="submit" form="expense-form" data-sound="click" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+        </>}>
+        <form id="expense-form" className="sheet-form" onSubmit={submit}>
+          {fields}
+          {receipt}
+          <ErrorText text={err} />
+        </form>
+      </Modal>
+    );
+  }
 
   return (
     <>
-      <PageHead title={expenseId ? "Edit expense" : "Add expense"} sub={expenseId ? "Saving updates everyone's balances in this group." : "Record a bill and choose how to split it."} />
-      <form className="form-layout" onSubmit={submit}>
-        <div className="panel">
-          <div className="form-body">
-            <label className="field full">Description
-              <input required maxLength={160} placeholder="Groceries from D-Mart" value={f.description} onChange={e => setF({ ...f, description: e.target.value })} />
-            </label>
-            <label className="field">Amount (₹)
-              <input required type="number" min="0.01" step="0.01" inputMode="decimal" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} />
-            </label>
-            <label className="field">Date
-              <input type="date" required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
-            </label>
-            <label className="field">Category
-              <select value={f.categoryId} onChange={e => setF({ ...f, categoryId: e.target.value })}>
-                {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </label>
-            <label className="field">Group
-              <select value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })}>
-                <option value="">Personal (just me)</option>
-                {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </label>
-            {isGroup && (
-              <label className="field">Paid by
-                <select value={f.payerId} onChange={e => setF({ ...f, payerId: e.target.value })}>
-                  {members.map(m => <option key={m.id} value={m.id}>{nameFor(m)}</option>)}
-                </select>
-              </label>
-            )}
-
-            {isGroup && (
-              <div className="form-split full">
-                <div className="split-head">
-                  <h3>Split</h3>
-                  <div className="segmented" role="radiogroup" aria-label="Split type">
-                    {(["EQUAL", "EXACT", "PERCENTAGE", "SHARES"] as SplitMethod[]).map(m => (
-                      <button type="button" key={m} role="radio" aria-checked={f.splitMethod === m} className={f.splitMethod === m ? "on" : ""} onClick={() => setMode(m)}>
-                        <span className="lbl-long">{MODE_LABEL[m][0]}</span><span className="lbl-short">{MODE_LABEL[m][1]}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <p className="hint">{MODE_HINT[f.splitMethod]}</p>
-                <div className="people">
-                  {members.map(m => {
-                    const on = !!included[m.id];
-                    return (
-                      <div key={m.id} className={`person${f.splitMethod === "EQUAL" ? " equal" : ""}${on ? "" : " off"}`}>
-                        <label>
-                          <input type="checkbox" checked={on} onChange={e => setIncluded({ ...included, [m.id]: e.target.checked })} />
-                          <span>{nameFor(m)}{m.id === f.payerId && <span className="badge paid-tag">Paid</span>}</span>
-                        </label>
-                        {f.splitMethod !== "EQUAL" && (
-                          <input type="number" min="0" step={f.splitMethod === "SHARES" ? "any" : "0.01"} inputMode="decimal"
-                            disabled={!on} aria-label={`${m.name} ${f.splitMethod === "PERCENTAGE" ? "percentage" : f.splitMethod === "EXACT" ? "amount" : "shares"}`}
-                            placeholder={f.splitMethod === "PERCENTAGE" ? "%" : f.splitMethod === "EXACT" ? "0.00" : "1"}
-                            value={on ? values[m.id] ?? "" : ""} onChange={e => setValues({ ...values, [m.id]: e.target.value })} />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="split-head">
-                  <span className={`split-status ${preview.error && totalPaise && !loadingMembers ? "error" : "ok"}`}>{status}</span>
-                  {f.splitMethod !== "EQUAL" && chosen.length > 0 && totalPaise > 0 && (
-                    <button type="button" className="link" onClick={splitEvenly}>Split evenly</button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {!expenseId && (
-              <div className="field full repeat">
-                <label className="check">
-                  <input type="checkbox" checked={repeatDay !== null}
-                    onChange={e => setRepeatDay(e.target.checked ? Math.min(28, Number(f.date.slice(8, 10)) || 1) : null)} />
-                  <span>Repeats monthly</span>
-                </label>
-                {repeatDay !== null && (
-                  <label className="inline-field">on day
-                    <select value={repeatDay} onChange={e => setRepeatDay(Number(e.target.value))} aria-label="Day of month">
-                      {Array.from({ length: 28 }, (_, i) => i + 1).map(d => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                    of each month
-                  </label>
-                )}
-                {repeatDay !== null && <span className="hint">This is the first bill. FairSplit adds the next one on day {repeatDay} of each month, split the same way, until you pause or delete it from the group page.</span>}
-              </div>
-            )}
-            <label className="field full"><span>Notes <span className="hint">(optional)</span></span>
-              <textarea value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
-            </label>
-          </div>
-        </div>
-
-        <aside className="panel summary-panel" aria-label="Summary">
-          <h2>Summary</h2>
-          <dl>
-            {(isGroup ? chosen : me ? [me] : []).map(m => (
-              <div key={m.id} style={{ display: "contents" }}>
-                <dt>{nameFor(m)}</dt>
-                <dd>{totalPaise && !preview.error ? money(isGroup ? shareOf(m.id) : totalPaise) : "—"}</dd>
-              </div>
-            ))}
-            <dt className="total">Total</dt><dd className="total">{money(totalPaise)}</dd>
-          </dl>
-          {isGroup && totalPaise > 0 && !preview.error && chosen.some(m => m.id !== f.payerId) && (
-            <p className="note">
-              {payerName} gets back {money(totalPaise - shareOf(f.payerId))} from the others
-              {payerShares ? "." : `. ${payerName} isn't included in the split, so they cover the others in full.`}
-            </p>
-          )}
-          {afford && hasBudget && myShare > 0 && !expenseId && (
-            <p className="note">
-              Your share is {afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than all"} of your remaining
-              budget this month. {money(afford.remainingCents - myShare)} left after this.
-            </p>
-          )}
-          <div className="actions">
-            <ErrorText text={err} />
-            <button className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""}>
-              {saving ? "Saving…" : expenseId ? "Save changes" : "Save expense"}
-            </button>
-            <button type="button" className="btn block" onClick={() => go(expenseId ? "expenses" : "dashboard")}>Cancel</button>
-          </div>
-        </aside>
+      <PageHead title={title} sub={expenseId ? "Saving updates everyone's balances in this group." : "Who paid, how much, and who was in on it."} />
+      <form id="expense-form" className="form-layout" onSubmit={submit}>
+        <div className="panel">{fields}</div>
+        {receipt}
       </form>
     </>
   );
