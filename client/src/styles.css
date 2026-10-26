@@ -296,9 +296,10 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .receipt-amount strong { font-family: var(--font-display); font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The tear line: dashed rule with two half-circle notches cut into the card edges. */
 .perf { position: relative; height: 0; margin: 0 16px; border-top: 1.5px dashed var(--border-strong); }
-.perf::before, .perf::after { content: ""; position: absolute; top: -8px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg); border: 1px solid var(--border); }
-.perf::before { left: -24px; clip-path: inset(0 0 0 50%); }
-.perf::after { right: -24px; clip-path: inset(0 50% 0 0); }
+/* Half-circle bites sit exactly on the card edge (covering its border), so nothing pokes outside the card. */
+.perf::before, .perf::after { content: ""; position: absolute; top: -8px; width: 8px; height: 14px; background: var(--bg); border: 1px solid var(--border); }
+.perf::before { left: -17px; border-left: 0; border-radius: 0 8px 8px 0; }
+.perf::after { right: -17px; border-right: 0; border-radius: 8px 0 0 8px; }
 .receipt-lines { list-style: none; margin: 0; padding: 10px 16px 12px; display: grid; gap: 4px; font-size: 13px; }
 .receipt-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; color: var(--text-2); }
 .receipt-lines li .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -306,7 +307,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .receipt-lines li.me .who, .receipt-lines li.me .num { color: var(--text); font-weight: 600; }
 .receipt-lines li.off { color: var(--text-3); }
 .receipt-lines .dots { border-bottom: 1px dotted var(--border-strong); height: 1px; align-self: end; margin-bottom: 5px; }
-.receipt-lines li.more { grid-template-columns: minmax(0, 1fr); }
+.receipt-lines li.more { grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .receipt-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px 12px; font-size: 12.5px; color: var(--text-3); }
 .receipt-detail { padding: 4px 16px 16px; display: grid; gap: 12px; }
 .receipt-detail .notes { color: var(--text-2); font-size: 13px; padding: 8px 12px; background: var(--panel-2); border-radius: var(--radius); }
@@ -329,7 +330,8 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .handoff .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .handoff .actions > * { flex: 1 1 auto; }
 .handoff.mine { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
-.history-list .stamp { margin-left: 4px; }
+.history-list .hist-end { display: grid; justify-items: end; gap: 6px; flex: none; }
+.history-list .hist-end .num { font-weight: 650; }
 
 /* Group page */
 .group-hero { padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
@@ -409,7 +411,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .budget-list > li:first-child:hover { border-radius: var(--radius-card) var(--radius-card) 0 0; }
 .budget-list > li:last-child:hover { border-radius: 0 0 var(--radius-card) var(--radius-card); }
 .budget-list .bar { grid-column: 2 / -1; }
-.budget-list .b-name b { display: block; }
+.budget-list .b-name > button, .budget-list .b-name b, .budget-list .b-name small { display: block; }
 .budget-list .b-name small { color: var(--text-3); }
 .budget-list .b-left { text-align: right; display: grid; gap: 2px; justify-items: end; }
 .budget-list .b-left small { color: var(--text-3); }
@@ -551,7 +553,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .lp-nav nav a { color: var(--text-2); font-weight: 550; }
 .lp-nav nav a:hover { color: var(--text); text-decoration: none; }
 .lp-nav .lp-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.lp-hero { padding: 56px 0 72px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.lp-hero { padding: 56px 24px 72px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: center; }
 .lp-hero h1 { font-size: 56px; line-height: 60px; letter-spacing: -.04em; }
 .lp-hero h1 em { font-style: normal; color: var(--brand); }
 .lp-hero p { margin-top: 20px; font-size: 17px; line-height: 26px; color: var(--text-2); max-width: 520px; }
@@ -635,15 +637,21 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   .phone-only { display: block; }
   .receipt-top { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 12px 8px 12px 12px; gap: 10px; }
   .cat-icon { width: 36px; height: 36px; border-radius: 10px; }
+  .receipt-title b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .receipt-title small { white-space: normal; flex-wrap: wrap; }
+  .history-list > li { flex-wrap: nowrap; align-items: flex-start; }
+  .history-list .grow small { overflow-wrap: anywhere; }
+  .group-hero .hero-side { display: block; }
   .perf { margin: 0 12px; }
-  .perf::before { left: -20px; }
-  .perf::after { right: -20px; }
+  .perf::before { left: -13px; }
+  .perf::after { right: -13px; }
   .receipt-lines { padding: 10px 12px 12px; }
   .receipt-foot { padding: 0 12px 12px; }
   .ring-figure { gap: 16px; }
   .lp-nav { gap: 16px; }
   .lp-nav nav { display: none; }
-  .lp-hero { padding: 24px 0 48px; gap: 32px; }
+  .lp-wrap { padding: 0 16px; }
+  .lp-hero { padding: 24px 16px 48px; gap: 32px; }
   .lp-hero h1 { font-size: 38px; line-height: 42px; }
   .lp-section { padding: 48px 0; }
   .lp-section > .lp-wrap > h2 { font-size: 26px; line-height: 32px; }
@@ -657,3 +665,10 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   .handoff { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.menu-pop .phone-only { display: none; }
+@media (max-width: 760px) { .menu-pop .phone-only { display: flex; } }
+@media (max-width: 760px) {
+  /* Ring above its legend on phones, so names get the full width. */
+  .group-hero .ring-figure { flex-direction: column; align-items: stretch; }
+  .group-hero .ring-figure > div:first-child { align-self: center; }
+}

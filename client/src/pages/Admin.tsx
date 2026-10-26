@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { api } from "../api";
+import { MonitorPlay } from "lucide-react";
 import { Empty, ErrorText, Modal, PageHead, Skeleton, SkeletonRows, shortDate } from "../ui";
 import { useToast } from "../toast";
 
@@ -55,9 +56,9 @@ export default function Admin() {
         <button className="btn primary" onClick={launch} disabled={launching}><ExternalLink size={16} /> {launching ? "Creating…" : "Launch demo workspace"}</button>
       </PageHead>
       <ErrorText text={err} />
-      <section className="summary admin-stats" aria-label="Real usage (demo data excluded)">
+      <section className="stat-row admin-stats" aria-label="Real usage (demo data excluded)">
         {([["Users", "users"], ["Groups", "groups"], ["Expenses", "expenses"], ["Settlements", "settlements"]] as const).map(([label, k]) => (
-          <div key={k}><span>{label}</span>{stats ? <strong className="num">{stats[k]}</strong> : <Skeleton w={48} h={28} />}<small>Real accounts only</small></div>
+          <div key={k} className="panel stat"><span>{label}</span>{stats ? <strong className="num">{stats[k]}</strong> : <Skeleton w={48} h={28} />}<small>Real accounts only</small></div>
         ))}
       </section>
 
@@ -78,7 +79,7 @@ export default function Admin() {
                 ))}
               </tbody>
             </table>
-          ) : <Empty text="No demo workspaces right now." action={<button className="link" onClick={launch}>Launch one</button>} />}
+          ) : <Empty icon={MonitorPlay} text="No demo workspaces right now." action={<button className="link" onClick={launch}>Launch one</button>} />}
         </div>
       </section>
 

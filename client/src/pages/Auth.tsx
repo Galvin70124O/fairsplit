@@ -26,10 +26,10 @@ export default function Auth({ mode, navigate, done }: { mode: "signin" | "regis
 
   return (
     <main className="auth-page">
-      <div className="auth-box">
-        <a className="logo" href="/" onClick={e => { e.preventDefault(); navigate("/"); }}><LogoMark size={24} />FairSplit</a>
-        <h1>{reg ? "Create your account" : "Sign in to FairSplit"}</h1>
-        <p>{reg ? "Free for students. You can invite your roommates after signing up." : "Use the email you registered with."}</p>
+      <div className="panel auth-box">
+        <a className="logo" href="/" onClick={e => { e.preventDefault(); navigate("/"); }}><LogoMark size={28} />FairSplit</a>
+        <h1>{reg ? "Pull up a chair" : "Welcome back"}</h1>
+        <p>{reg ? "Free for students. Invite your roommates once you're in." : "Sign in with the email you registered with."}</p>
         <form className="auth-form" onSubmit={submit}>
           {reg && (
             <label className="field">Name

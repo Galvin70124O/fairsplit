@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { CircleAlert, CircleCheck, X } from "lucide-react";
 
 type Tone = "success" | "error";
 type Toast = { id: number; message: string; tone: Tone };
@@ -22,8 +22,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map(t => (
           <div key={t.id} className={`toast ${t.tone}`}>
+            {t.tone === "error" ? <CircleAlert size={18} aria-hidden="true" /> : <CircleCheck size={18} aria-hidden="true" />}
             <span>{t.message}</span>
-            <button className="icon-btn ghost" onClick={() => dismiss(t.id)} aria-label="Dismiss"><X size={14} /></button>
+            <button className="icon-btn ghost" onClick={() => dismiss(t.id)} aria-label="Dismiss"><X size={16} /></button>
           </div>
         ))}
       </div>

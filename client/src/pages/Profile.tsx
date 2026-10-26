@@ -1,12 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
-import { ErrorText, Loading, PageHead } from "../ui";
+import { Bell, ChevronRight, LogOut, Moon, PiggyBank, ShieldCheck, Sun } from "lucide-react";
+import { Avatar, ErrorText, Loading, PageHead } from "../ui";
 import { useToast } from "../toast";
 
 /** Same rule as the server: "name@handle", e.g. priya.nair@okhdfcbank. */
 const UPI_ID = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/;
 
-export default function Profile({ onSaved }: { onSaved: (u: any) => void }) {
+type Props = { onSaved: (u: any) => void; go: (p: string) => void; dark: boolean; toggleTheme: () => void; logout: () => void };
+
+export default function Profile({ onSaved, go, dark, toggleTheme, logout }: Props) {
   const [me, setMe] = useState<any>();
   const [f, setF] = useState({ name: "", upiId: "" });
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
@@ -40,8 +43,26 @@ export default function Profile({ onSaved }: { onSaved: (u: any) => void }) {
 
   return (
     <>
-      <PageHead title="Profile" sub={me.email} />
+      <PageHead title="Profile" />
       <div className="settings">
+        <div className="panel profile-card">
+          <Avatar name={me.name} size={56} color="var(--brand)" />
+          <div style={{ minWidth: 0 }}><b>{me.name}</b><small>{me.email}</small></div>
+        </div>
+
+        {/* On phones the tab bar has no Budgets or menu, so this page doubles as the "more" list. */}
+        <section className="section phone-only">
+          <div className="panel">
+            <ul className="rows">
+              <li><button className="row-btn" onClick={() => go("budgets")}><PiggyBank size={18} /><span className="grow"><b>Budgets</b></span><ChevronRight size={16} className="muted" /></button></li>
+              <li><button className="row-btn" onClick={() => go("notifications")}><Bell size={18} /><span className="grow"><b>Notifications</b></span><ChevronRight size={16} className="muted" /></button></li>
+              {me.isAdmin && <li><button className="row-btn" onClick={() => go("admin")}><ShieldCheck size={18} /><span className="grow"><b>Admin</b></span><ChevronRight size={16} className="muted" /></button></li>}
+              <li><button className="row-btn" onClick={toggleTheme}>{dark ? <Sun size={18} /> : <Moon size={18} />}<span className="grow"><b>{dark ? "Light theme" : "Dark theme"}</b></span></button></li>
+              <li><button className="row-btn danger-link" onClick={logout}><LogOut size={18} /><span className="grow"><b>{me.isDemo ? "Exit demo" : "Sign out"}</b></span></button></li>
+            </ul>
+          </div>
+        </section>
+
         <section className="section">
           <div className="section-head"><h2>Details</h2></div>
           <form className="panel panel-pad settings-form" onSubmit={saveProfile}>
