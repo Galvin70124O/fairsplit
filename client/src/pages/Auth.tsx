@@ -3,7 +3,7 @@ import { api } from "../api";
 import { ErrorText, LogoMark, Spinner } from "../ui";
 import type { PublicPath } from "../App";
 
-export default function Auth({ mode, navigate, done }: { mode: "signin" | "register"; navigate: (p: PublicPath) => void; done: () => void }) {
+export default function Auth({ mode, navigate, done }: { mode: "signin" | "register"; navigate: (p: PublicPath) => void; done: () => Promise<unknown> }) {
   const reg = mode === "register";
   const [f, setF] = useState({ name: "", email: "", password: "" });
   const [err, setErr] = useState("");
@@ -14,9 +14,9 @@ export default function Auth({ mode, navigate, done }: { mode: "signin" | "regis
     setBusy(true);
     setErr("");
     try {
-      const r = await api(`/auth/${reg ? "register" : "login"}`, { method: "POST", body: JSON.stringify(f) });
-      localStorage.setItem("fairsplit_token", r.token);
-      done();
+      await api(`/auth/${reg ? "register" : "login"}`, { method: "POST", body: JSON.stringify(f) });
+      // The server set the httpOnly session cookie; App re-checks /api/auth/me with a fresh request cache.
+      await done();
     } catch (x: any) {
       setErr(x.message);
     } finally {

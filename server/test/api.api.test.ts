@@ -10,21 +10,30 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
   let app: any, prisma: any, materialiseDue: any;
   const run = Date.now().toString(36);
   const cat: Record<string, string> = {};
-  type U = { id: string; token: string; name: string };
+  // Real users are signed in by the session cookie; demo users by a Bearer token (their own tab).
+  type U = { id: string; name: string; cookie?: string; token?: string };
   const users: Record<string, U> = {};
-
-  const as = (u: U) => ({
-    get: (p: string) => request(app).get(p).set("Authorization", `Bearer ${u.token}`),
-    post: (p: string, b?: object) => request(app).post(p).set("Authorization", `Bearer ${u.token}`).send(b ?? {}),
-    put: (p: string, b: object) => request(app).put(p).set("Authorization", `Bearer ${u.token}`).send(b),
-    patch: (p: string, b: object) => request(app).patch(p).set("Authorization", `Bearer ${u.token}`).send(b),
-    del: (p: string, b?: object) => request(app).delete(p).set("Authorization", `Bearer ${u.token}`).send(b ?? {}),
-  });
+  const ORIGIN = "http://localhost:5173";
+  /** What the web client sends on every request: the CSRF header and its origin. */
+  const web = (r: request.Test) => r.set("X-Requested-With", "fairsplit").set("Origin", ORIGIN);
+  /** "fs_session=<jwt>" from a response's Set-Cookie header. */
+  const cookieOf = (r: request.Response) => ([] as string[]).concat(r.headers["set-cookie"] ?? []).find(c => c.startsWith("fs_session="))?.split(";")[0];
+  const anon = { post: (p: string, b?: object) => web(request(app).post(p)).send(b ?? {}) };
+  const as = (u: U) => {
+    const auth = (r: request.Test) => web(u.token ? r.set("Authorization", `Bearer ${u.token}`) : r.set("Cookie", u.cookie ?? ""));
+    return {
+      get: (p: string) => auth(request(app).get(p)),
+      post: (p: string, b?: object) => auth(request(app).post(p)).send(b ?? {}),
+      put: (p: string, b: object) => auth(request(app).put(p)).send(b),
+      patch: (p: string, b: object) => auth(request(app).patch(p)).send(b),
+      del: (p: string, b?: object) => auth(request(app).delete(p)).send(b ?? {}),
+    };
+  };
   const today = () => new Date().toISOString().slice(0, 10);
   async function register(name: string) {
-    const r = await request(app).post("/api/auth/register").send({ name, email: `${name.toLowerCase()}.${run}@test.local`, password: "password123" });
+    const r = await anon.post("/api/auth/register", { name, email: `${name.toLowerCase()}.${run}@test.local`, password: "password123" });
     expect(r.status).toBe(201);
-    return (users[name] = { id: r.body.user.id, token: r.body.token, name });
+    return (users[name] = { id: r.body.user.id, cookie: cookieOf(r), name });
   }
   async function groupWith(owner: U, members: U[], name = `Group ${run} ${Math.random().toString(36).slice(2, 6)}`) {
     const g = (await as(owner).post("/api/groups", { name })).body;
@@ -48,13 +57,13 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
 
   describe("auth", () => {
     it("logs in with the right password only", async () => {
-      expect((await request(app).post("/api/auth/login").send({ email: `owner.${run}@test.local`, password: "password123" })).status).toBe(200);
-      const bad = await request(app).post("/api/auth/login").send({ email: `owner.${run}@test.local`, password: "wrong-password" });
+      expect((await anon.post("/api/auth/login", { email: `owner.${run}@test.local`, password: "password123" })).status).toBe(200);
+      const bad = await anon.post("/api/auth/login", { email: `owner.${run}@test.local`, password: "wrong-password" });
       expect(bad.status).toBe(401);
       expect(bad.body.error).toBe("Invalid email or password");
     });
     it("rejects duplicate emails and protects /me", async () => {
-      expect((await request(app).post("/api/auth/register").send({ name: "Owner", email: `owner.${run}@test.local`, password: "password123" })).status).toBe(409);
+      expect((await anon.post("/api/auth/register", { name: "Owner", email: `owner.${run}@test.local`, password: "password123" })).status).toBe(409);
       expect((await request(app).get("/api/auth/me")).status).toBe(401);
       expect((await request(app).get("/api/auth/me").set("Authorization", "Bearer not-a-token")).status).toBe(401);
     });
@@ -65,7 +74,81 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       expect(ok.body.upiId).toBe("owner.test@okhdfc");
       expect((await as(users.Other).post("/api/auth/password", { currentPassword: "nope-nope", newPassword: "password456" })).status).toBe(400);
       expect((await as(users.Other).post("/api/auth/password", { currentPassword: "password123", newPassword: "password456" })).status).toBe(204);
-      expect((await request(app).post("/api/auth/login").send({ email: `other.${run}@test.local`, password: "password456" })).status).toBe(200);
+      expect((await anon.post("/api/auth/login", { email: `other.${run}@test.local`, password: "password456" })).status).toBe(200);
+    });
+  });
+
+  describe("cookie session and CSRF", () => {
+    it("login sets an httpOnly, SameSite=Lax session cookie and returns no token", async () => {
+      const r = await anon.post("/api/auth/login", { email: `member.${run}@test.local`, password: "password123" });
+      expect(r.status).toBe(200);
+      expect(r.body.token).toBeUndefined();
+      const set = ([] as string[]).concat(r.headers["set-cookie"] ?? []).find(c => c.startsWith("fs_session="))!;
+      expect(set).toMatch(/HttpOnly/);
+      expect(set).toMatch(/SameSite=Lax/);
+      expect(set).toMatch(/Path=\//);
+      expect(set).toMatch(/Max-Age=604800/);
+      // The readable hint cookie holds only "1" and is not httpOnly; it carries no secret.
+      const hint = ([] as string[]).concat(r.headers["set-cookie"] ?? []).find(c => c.startsWith("fs_signed_in="))!;
+      expect(hint).toMatch(/^fs_signed_in=1;/);
+      expect(hint).not.toMatch(/HttpOnly/);
+      expect((await request(app).get("/api/auth/me").set("Cookie", "fs_signed_in=1")).status).toBe(401);
+    });
+    it("the hint cookie lives as long as the session, comes back on /me and on page loads, and goes on logout", async () => {
+      const login = await anon.post("/api/auth/login", { email: `member.${run}@test.local`, password: "password123" });
+      const set = ([] as string[]).concat(login.headers["set-cookie"] ?? []);
+      const age = (name: string) => set.find(c => c.startsWith(`${name}=`))?.match(/Max-Age=(\d+)/)?.[1];
+      expect(age("fs_session")).toBe("604800");
+      expect(age("fs_signed_in")).toBe(age("fs_session"));
+      const session = cookieOf(login)!;
+      const exp = JSON.parse(Buffer.from(session.split(".")[1], "base64url").toString()).exp * 1000;
+      const hintFrom = (r: request.Response) => ([] as string[]).concat(r.headers["set-cookie"] ?? []).find(c => c.startsWith("fs_signed_in="));
+      const expiresOf = (c?: string) => new Date(c?.match(/Expires=([^;]+)/)?.[1] ?? 0).getTime();
+      // A successful /me (cookie session) sets the hint again, expiring with the session token.
+      const me = await request(app).get("/api/auth/me").set("Cookie", session);
+      expect(me.status).toBe(200);
+      expect(hintFrom(me)).toMatch(/^fs_signed_in=1;/);
+      expect(Math.abs(expiresOf(hintFrom(me)) - exp)).toBeLessThan(1000);
+      // A page load with a valid session but no hint gets the hint back...
+      const page = await request(app).get("/groups").set("Accept", "text/html").set("Cookie", session);
+      expect(hintFrom(page)).toMatch(/^fs_signed_in=1;/);
+      expect(Math.abs(expiresOf(hintFrom(page)) - exp)).toBeLessThan(1000);
+      // ...one with the hint already set is left alone...
+      expect(hintFrom(await request(app).get("/").set("Accept", "text/html").set("Cookie", `${session}; fs_signed_in=1`))).toBeUndefined();
+      // ...and a leftover hint (or a bad session cookie) without a valid session is cleared.
+      expect(hintFrom(await request(app).get("/").set("Accept", "text/html").set("Cookie", "fs_signed_in=1"))).toMatch(/^fs_signed_in=;.*Expires=Thu, 01 Jan 1970/);
+      expect(hintFrom(await request(app).get("/").set("Accept", "text/html").set("Cookie", "fs_session=forged; fs_signed_in=1"))).toMatch(/^fs_signed_in=;/);
+      // Assets and API calls don't touch it.
+      expect(hintFrom(await request(app).get("/assets/x.js").set("Accept", "*/*").set("Cookie", session))).toBeUndefined();
+    });
+    it("/me works with the cookie and is 401 without it", async () => {
+      expect((await as(users.Member).get("/api/auth/me")).body.id).toBe(users.Member.id);
+      expect((await request(app).get("/api/auth/me")).status).toBe(401);
+    });
+    it("blocks writes without the X-Requested-With header or from another origin", async () => {
+      const g = { name: `CSRF ${run}` };
+      const noHeader = await request(app).post("/api/groups").set("Cookie", users.Member.cookie!).set("Origin", ORIGIN).send(g);
+      expect(noHeader.status).toBe(403);
+      const evil = await request(app).post("/api/groups").set("Cookie", users.Member.cookie!).set("X-Requested-With", "fairsplit").set("Origin", "https://evil.example").send(g);
+      expect(evil.status).toBe(403);
+      const noOrigin = await request(app).post("/api/groups").set("Cookie", users.Member.cookie!).set("X-Requested-With", "fairsplit").send(g);
+      expect(noOrigin.status).toBe(403);
+      expect((await request(app).post("/api/auth/login").send({ email: `member.${run}@test.local`, password: "password123" })).status).toBe(403);
+      // A same-origin Referer is accepted when Origin is missing.
+      const viaReferer = await request(app).post("/api/groups").set("Cookie", users.Member.cookie!).set("X-Requested-With", "fairsplit").set("Referer", `${ORIGIN}/groups`).send(g);
+      expect(viaReferer.status).toBe(201);
+    });
+    it("refuses a real user's JWT sent as a Bearer token", async () => {
+      const jwt = users.Member.cookie!.slice("fs_session=".length);
+      expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${jwt}`)).status).toBe(401);
+    });
+    it("logout clears the cookie", async () => {
+      const r = await anon.post("/api/auth/logout");
+      expect(r.status).toBe(204);
+      const set = ([] as string[]).concat(r.headers["set-cookie"] ?? []).find(c => c.startsWith("fs_session="))!;
+      expect(set).toMatch(/^fs_session=;/);
+      expect(set).toMatch(/Expires=Thu, 01 Jan 1970/);
+      expect(([] as string[]).concat(r.headers["set-cookie"] ?? []).some(c => /^fs_signed_in=;.*Expires=Thu, 01 Jan 1970/.test(c))).toBe(true);
     });
   });
 
@@ -254,13 +337,13 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     const asToken = (token: string) => as({ token, id: "", name: "demo" });
     beforeAll(async () => {
       // Same admin account on every run (fresh or reused test database).
-      const reg = await request(app).post("/api/auth/register").send({ name: "Admin", email: "api-admin@test.local", password: "password123" });
-      const tok = reg.status === 201 ? reg.body.token : (await request(app).post("/api/auth/login").send({ email: "api-admin@test.local", password: "password123" })).body.token;
-      admin = { token: tok, id: (await demoMe(tok)).body.id, name: "Admin" };
+      const reg = await anon.post("/api/auth/register", { name: "Admin", email: "api-admin@test.local", password: "password123" });
+      const signedIn = reg.status === 201 ? reg : await anon.post("/api/auth/login", { email: "api-admin@test.local", password: "password123" });
+      admin = { cookie: cookieOf(signedIn), id: signedIn.body.user.id, name: "Admin" };
     });
 
     it("admin routes are 404 for non-admins and 401 for anonymous users", async () => {
-      expect((await demoMe(admin.token)).body.isAdmin).toBe(true);
+      expect((await as(admin).get("/api/auth/me")).body.isAdmin).toBe(true);
       expect((await as(users.Owner).get("/api/auth/me")).body.isAdmin).toBe(false);
       expect((await as(users.Owner).get("/api/admin/stats")).status).toBe(404);
       expect((await as(users.Owner).get("/api/admin/demos")).status).toBe(404);
@@ -304,7 +387,7 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       expect((await as(users.Member).post("/api/groups/join", { inviteCode: demoGroup.inviteCode })).status).toBe(404);
       expect((await asToken(demo).patch("/api/auth/me", { name: "Galvin (Demo)", upiId: "me@okhdfc" })).status).toBe(403);
       expect((await asToken(demo).post("/api/auth/password", { currentPassword: "x", newPassword: "whatever123" })).status).toBe(403);
-      expect((await request(app).post("/api/auth/register").send({ name: "Sneaky", email: `x-${run}@demo.fairsplit`, password: "password123" })).status).toBe(400);
+      expect((await anon.post("/api/auth/register", { name: "Sneaky", email: `x-${run}@demo.fairsplit`, password: "password123" })).status).toBe(400);
     });
 
     it("a demo user is never an admin, even if their email is listed", async () => {
@@ -316,6 +399,14 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
         expect((await demoMe(demo)).body.isAdmin).toBe(false);
         expect((await asToken(demo).get("/api/admin/stats")).status).toBe(404);
       } finally { process.env.ADMIN_EMAILS = saved; }
+    });
+
+    it("a demo tab's Bearer token wins over the admin's cookie in the same browser", async () => {
+      const demo = (await as(admin).post("/api/admin/demo")).body.token;
+      const both = await request(app).get("/api/auth/me").set("Cookie", admin.cookie!).set("Authorization", `Bearer ${demo}`);
+      expect(both.status).toBe(200);
+      expect(both.body.isDemo).toBe(true);
+      expect(both.body.id).not.toBe(admin.id);
     });
 
     it("reset replaces the workspace and returns a working token", async () => {
@@ -368,7 +459,7 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     it("rejects oversized and malformed bodies without a stack trace", async () => {
       const big = await request(app).post("/api/auth/login").set("Content-Type", "application/json").send(JSON.stringify({ email: "x".repeat(200_000) }));
       expect(big.status).toBe(413);
-      const bad = await request(app).post("/api/expenses").set("Authorization", `Bearer ${users.Owner.token}`).set("Content-Type", "application/json").send("{oops");
+      const bad = await web(request(app).post("/api/expenses")).set("Cookie", users.Owner.cookie!).set("Content-Type", "application/json").send("{oops");
       expect(bad.status).toBe(400);
       for (const r of [big, bad]) expect(r.text).not.toMatch(/at .*\.(ts|js):\d+|node_modules|stack/i);
     });

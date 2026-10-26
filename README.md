@@ -58,4 +58,6 @@ Set `ADMIN_EMAILS` on Render to the admins' emails. Render runs `render.yaml`: `
 
 Passwords are bcrypt-hashed. Login and register are rate-limited (10 attempts per 15 minutes per IP). Responses send helmet's secure headers, request bodies are capped at 100 kB, and error responses never include stack traces or internal details. Every route checks group membership and ownership on the server.
 
-Known limitation: the session token is a JWT stored in `localStorage`. Moving it to an httpOnly, Secure, SameSite cookie with CSRF protection would be the next hardening step.
+Sign-in uses a session cookie (`fs_session`, a 7-day JWT) that is httpOnly, SameSite=Lax and Secure over HTTPS, so page scripts can't read it. A second cookie, `fs_signed_in=1`, is readable but holds no secret: it only lets the page skip the "who am I?" check for signed-out visitors. Every state-changing API request must carry `X-Requested-With: fairsplit` and come from the app's own origin (or `CLIENT_URL`); otherwise it is refused with 403. CORS allows credentials from `CLIENT_URL` only.
+
+Demo workspaces opened from the Admin page are the one exception: each runs in its own tab with a Bearer token kept in that tab's sessionStorage. Bearer tokens are accepted for demo users only, and when a request carries one it takes precedence over the cookie, so a demo tab never acts as the admin signed in next to it.

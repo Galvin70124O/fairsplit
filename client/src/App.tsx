@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, House, LogOut, Moon, PiggyBank, Plus, ReceiptText, ShieldCheck, Sun, UserRound, Users } from "lucide-react";
-import { api, clearSession, getToken, isDemoSession, newPageView, setDemoToken } from "./api";
+import { api, isDemoSession, mightBeSignedIn, newPageView, setDemoToken, signOut } from "./api";
 import { Avatar, LogoMark, User, useDismiss, usePhone } from "./ui";
 import AddExpense from "./AddExpense";
 import Auth from "./pages/Auth";
@@ -50,8 +50,12 @@ const TITLES: Record<PublicPath, string> = {
   "/features": "Features · FairSplit", "/how-it-works": "How it works · FairSplit",
 };
 
+/** "checking" until GET /api/auth/me answers; the httpOnly session cookie can't be read from the page. */
+type Session = "checking" | "in" | "out";
+
 export default function App() {
-  const [ready, setReady] = useState(!!getToken());
+  const [session, setSession] = useState<Session>(() => (mightBeSignedIn() ? "checking" : "out"));
+  const ready = session === "in";
   const [me, setMe] = useState<User>();
   const [page, setPage] = useState("dashboard");
   const [groupId, setGroupId] = useState("");
@@ -77,11 +81,21 @@ export default function App() {
   // Each public page gets its own <title>; the signed-in app keeps the main one.
   useEffect(() => { document.title = ready && !isMarketing(path) ? APP_TITLE : TITLES[path]; }, [path, ready]);
 
-  useEffect(() => {
-    if (!ready) return;
-    if (!isMarketing(currentPath()) && window.location.pathname !== "/") { window.history.replaceState(null, "", "/"); setPath("/"); }
-    api("/auth/me").then(setMe).catch(() => { clearSession(); setReady(false); });
-  }, [ready]);
+  /** Asks the server who is signed in (cookie, or this tab's demo token). Always starts from an empty request cache. */
+  const checkSession = () => {
+    newPageView();
+    if (!mightBeSignedIn()) { setMe(undefined); setSession("out"); return Promise.resolve(); }
+    return api("/auth/me").then((u: User) => {
+      setMe(u); setSession("in");
+      // Signed in: /signin and /register lead to the app; /features and /how-it-works stay.
+      if (!isMarketing(currentPath()) && window.location.pathname !== "/") { window.history.replaceState(null, "", "/"); setPath("/"); }
+    }).catch(() => {
+      // An expired demo leaves this tab; the admin's own tabs keep their cookie.
+      if (isDemoSession()) signOut();
+      setMe(undefined); setSession("out");
+    });
+  };
+  useEffect(() => { checkSession(); }, []);
 
   const navigate = (p: PublicPath) => { window.history.pushState(null, "", p); setPath(p); window.scrollTo(0, 0); };
   // Leaving the sheet after a save remounts the page underneath, so it shows the new expense.
@@ -95,23 +109,27 @@ export default function App() {
   };
   const openGroup = (id: string) => { setGroupId(id); go("group"); };
   const editExpense = (id: string) => { setEditId(id); go("edit"); };
-  // Reset navigation too, so the next account doesn't land on the previous user's group.
-  const logout = () => {
+  // Reset navigation too, so the next account doesn't land on the previous user's group or see its cached data.
+  const logout = async () => {
     const demo = isDemoSession();
-    clearSession(); setMe(undefined); setPage("dashboard"); setGroupId(""); setReady(false);
+    await signOut();
+    setMe(undefined); setPage("dashboard"); setGroupId(""); setEditId(""); setSession("out");
     // A demo tab was opened by the Admin page: close it; if the browser won't, show the landing page.
     if (demo) window.close();
     navigate("/");
   };
 
+  // /features and /how-it-works render straight away; only their Sign in / Go to app buttons wait for the check.
   if (isMarketing(path)) {
     const Page = path === "/features" ? Features : HowItWorks;
-    return <Page path={path} navigate={navigate} signedIn={ready} />;
+    return <Page path={path} navigate={navigate} signedIn={session === "checking" ? undefined : ready} />;
   }
+  // Neutral screen while checking, so a signed-in user never sees the landing or sign-in page flash.
+  if (session === "checking") return <div className="boot" role="status" aria-label="Loading FairSplit"><LogoMark size={44} /></div>;
   if (!ready) {
     return path === "/"
       ? <Landing path={path} navigate={navigate} signedIn={false} />
-      : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={() => setReady(true)} />;
+      : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={checkSession} />;
   }
 
   const sheet = phone && isSheet(page);
