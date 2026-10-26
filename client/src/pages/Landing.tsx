@@ -1,9 +1,10 @@
-import { Bell, MoreHorizontal, Plus } from "lucide-react";
 import TrendChart, { Trend } from "../TrendChart";
-import { Avatar, LogoMark, money } from "../ui";
+import ReceiptCard, { ReceiptExpense } from "../Receipt";
+import HandoffCard from "../Handoff";
+import { BalancePill, CategoryIcon, LogoMark, RingWithLegend, memberColor, money } from "../ui";
 import type { PublicPath } from "../App";
 
-// Static sample data for the product preview (amounts in paise, like the real app).
+// Static sample data for the product previews (amounts in paise, like the real app).
 const SAMPLE_TREND: Trend = {
   months: [["2026-05", 382000], ["2026-06", 410500], ["2026-07", 526000], ["2026-08", 448000], ["2026-09", 469000], ["2026-10", 421575]]
     .map(([month, spentCents]) => ({ month: month as string, spentCents: spentCents as number })),
@@ -13,77 +14,24 @@ const SAMPLE_TREND: Trend = {
     method: "₹3,300.00 in recurring bills (₹3,120.00 paid, ₹180.00 still due) + ₹1,095.75 variable so far + 9 days at ₹49.81/day.",
   },
 };
-const SAMPLE_EXPENSES = [
-  ["14 Oct", "Mess bill, October", "Room 214", "You", 145000],
-  ["12 Oct", "Wi-Fi recharge, 3 months", "Room 214", "Arjun", 37475],
-  ["11 Oct", "Groceries, D-Mart", "Room 214", "Sneha", 61240],
-  ["9 Oct", "Train tickets to Madgaon", "Goa trip", "Rahul", 118000],
-  ["6 Oct", "Printing, DBMS report", "DBMS project", "You", 9600],
-] as const;
-const SAMPLE_GROUPS = [["Room 214", 4, 184250], ["Goa trip", 6, -64000], ["DBMS project", 3, 0]] as const;
-const SAMPLE_CATS = [["Rent and mess", 145000], ["Food", 121100], ["Transport", 118000], ["Utilities", 37475]] as const;
+const PEOPLE = [["p", "Priya Nair"], ["r", "Rahul Mehta"], ["s", "Sneha Iyer"], ["a", "Arjun Rao"]] as const;
+const color = (id: string) => memberColor(PEOPLE.findIndex(([k]) => k === id));
+const person = (id: string) => ({ id, name: PEOPLE.find(([k]) => k === id)![1] });
+const SAMPLE_RECEIPT: ReceiptExpense = {
+  id: "sample", description: "Chai and samosas, canteen", amountCents: 34000, date: "2026-10-21T00:00:00Z", splitMethod: "SHARES",
+  category: { name: "Food" }, payer: person("r"),
+  participants: [["p", 8500], ["r", 8500], ["s", 5667], ["a", 11333]].map(([id, shareCents]) => ({ userId: id as string, shareCents: shareCents as number, user: person(id as string) })),
+};
+const RING = [["p", 612000], ["r", 588000], ["s", 455000], ["a", 701000]] as const;
+const BUDGETS = [["Food", 200000, 121100], ["Transport", 120000, 104000], ["Entertainment", 80000, 91500]] as const;
 
-const bal = (c: number) => c > 0 ? <span className="num pos">Owed {money(c)}</span> : c < 0 ? <span className="num neg">You owe {money(-c)}</span> : <span className="muted">Settled</span>;
-
-/** The real Overview layout rendered with sample data, used as the hero "screenshot". */
-function PreviewOverview() {
+function Ring() {
   return (
-    <div className="lp-shot" aria-hidden="true">
-      <div className="lp-shot-bar"><i /><i /><i /><span>fairsplit.app</span></div>
-      <div className="lp-shot-inner" {...{ inert: "" }}>
-        <header className="header">
-          <div className="header-inner">
-            <span className="logo"><LogoMark />FairSplit</span>
-            <nav className="main-nav"><button className="active">Overview</button><button>Groups</button><button>Expenses</button><button>Budgets</button></nav>
-            <div className="header-actions">
-              <span className="btn primary sm"><Plus size={16} /> Add expense</span>
-              <span className="icon-btn"><Bell size={18} /></span>
-              <Avatar name="Priya Nair" size={32} />
-            </div>
-          </div>
-        </header>
-        <div className="content">
-          <div className="page-head"><div><h1>Overview</h1><p>October 2026</p></div></div>
-          <section className="summary">
-            <div><span>You are owed</span><strong className="num pos">{money(184250)}</strong><small>Across 3 groups</small></div>
-            <div><span>You owe</span><strong className="num neg">{money(64000)}</strong><small>Settle from the group page</small></div>
-            <div><span>Spent this month</span><strong className="num">{money(421575)}</strong><small>of {money(600000)} budget</small></div>
-          </section>
-          <div className="layout-main">
-            <div>
-              <section className="section">
-                <div className="section-head"><h2>Spending trend</h2><small>Your share, last 6 months</small></div>
-                <div className="panel"><TrendChart trend={SAMPLE_TREND} /></div>
-              </section>
-              <section className="section">
-                <div className="section-head"><h2>Recent expenses</h2><span className="link">View all</span></div>
-                <div className="panel">
-                  <table className="table static">
-                    <thead><tr><th>Date</th><th>Description</th><th className="hide-sm">Group</th><th className="hide-sm">Paid by</th><th className="right">Amount</th><th className="col-menu" /></tr></thead>
-                    <tbody>
-                      {SAMPLE_EXPENSES.map(([d, desc, g, by, amt]) => (
-                        <tr key={desc}><td className="col-date">{d}</td><td className="cell-main">{desc}</td><td className="hide-sm text-2">{g}</td><td className="hide-sm text-2">{by}</td><td className="num">{money(amt)}</td><td className="col-menu"><span className="icon-btn"><MoreHorizontal size={16} /></span></td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
-            <aside>
-              <section className="section">
-                <div className="section-head"><h2>Balances by group</h2></div>
-                <div className="panel"><ul className="rows">{SAMPLE_GROUPS.map(([n, m, c]) => <li key={n}><span className="grow"><b>{n}</b><small>{m} members</small></span>{bal(c)}</li>)}</ul></div>
-              </section>
-              <section className="section">
-                <div className="section-head"><h2>Spending by category</h2><small>This month</small></div>
-                <div className="panel">
-                  <ul className="rows cat-list">{SAMPLE_CATS.map(([n, v]) => <li key={n}><span>{n}</span><span className="num">{money(v)}</span><div className="bar"><i style={{ width: `${(v / 145000) * 100}%` }} /></div></li>)}</ul>
-                </div>
-              </section>
-            </aside>
-          </div>
-        </div>
+    <div className="panel" style={{ padding: 20 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+        <h3>Room 214</h3><BalancePill cents={184250} />
       </div>
+      <RingWithLegend size={112} label="Sample: share of Room 214's spending" slices={RING.map(([id, v]) => ({ key: id, name: person(id).name, value: v, color: color(id) }))} />
     </div>
   );
 }
@@ -93,80 +41,83 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
   return (
     <div className="lp">
       <header className="lp-wrap lp-nav">
-        <a className="logo" href="/" onClick={to("/")}><LogoMark size={24} />FairSplit</a>
+        <a className="logo" href="/" onClick={to("/")}><LogoMark size={28} />FairSplit</a>
         <nav aria-label="Sections"><a href="#features">Features</a><a href="#how">How it works</a></nav>
         <div className="lp-actions">
-          <a href="/signin" className="btn" onClick={to("/signin")}>Sign in</a>
+          <a href="/signin" className="btn ghost" onClick={to("/signin")}>Sign in</a>
           <a href="/register" className="btn primary" onClick={to("/register")}>Get started</a>
         </div>
       </header>
 
       <main>
         <section className="lp-wrap lp-hero">
-          <div className="lp-hero-text">
-            <h1>Split hostel expenses without the spreadsheet.</h1>
-            <p>FairSplit records who paid for what in your room, trip or project team, splits each bill to the paisa, and works out the fewest payments needed to settle up.</p>
+          <div>
+            <h1>Fair shares for <em>shared rooms.</em></h1>
+            <p>Rent, mess fees, the 2 a.m. Maggi run. FairSplit keeps track of who paid for what in your room, trip or project team, splits every bill to the paisa, and tells you the fewest payments to square up.</p>
             <div className="lp-cta">
-              <a href="/register" className="btn primary" onClick={to("/register")}>Get started, it's free</a>
+              <a href="/register" className="btn primary" onClick={to("/register")}>Start splitting, it's free</a>
               <a href="/signin" className="btn" onClick={to("/signin")}>Sign in</a>
             </div>
           </div>
-          <PreviewOverview />
+          <div className="lp-stage" aria-hidden="true" {...{ inert: "" }}>
+            <Ring />
+            <ReceiptCard expense={SAMPLE_RECEIPT} meId="p" colorOf={color} onEdit={() => {}} onDeleted={() => {}} />
+          </div>
         </section>
 
         <section className="lp-section" id="features">
           <div className="lp-wrap">
-            <h2>Built around how shared rooms actually spend</h2>
-            <p className="lead">Rent, mess fees, groceries and the odd trip rarely split evenly. FairSplit handles the uneven ones too.</p>
+            <h2>Built around how hostel rooms actually spend</h2>
+            <p className="lead">Bills rarely split evenly. Someone skipped dinner, someone had a double portion, someone paid for the cab. FairSplit handles all of it.</p>
             <div className="lp-features">
               <article className="lp-feature">
                 <div>
                   <h3>Four ways to split a bill</h3>
-                  <p>Split equally, by exact amounts, by percentage or by shares. Leftover paise are assigned deterministically, so every split adds up to the bill exactly.</p>
-                  <ul><li>Leave out anyone who wasn't there</li><li>Record who actually paid</li><li>See each person's share before saving</li></ul>
+                  <p>Equal, by percentage, by shares or by exact amounts. Leftover paise are handed out by a fixed rule, so every split adds up to the bill exactly.</p>
+                  <ul><li>Leave out anyone who wasn't there</li><li>Record who actually paid</li><li>See each person's share before you save</li></ul>
                 </div>
-                <div className="panel" aria-hidden="true">
-                  <div className="panel-pad split-head"><h3>Pizza night · {money(120000)}</h3><span className="segmented"><button>Equal</button><button><span className="lbl-long">Exact amounts</span><span className="lbl-short">Exact</span></button><button><span className="lbl-long">Percentages</span><span className="lbl-short">Percent</span></button><button className="on">Shares</button></span></div>
-                  <table className="table static">
-                    <thead><tr><th>Person</th><th className="right">Shares</th><th className="right">Owes</th></tr></thead>
-                    <tbody>{[["Arjun", 2, 48000], ["Priya", 1, 24000], ["Rahul", 1, 24000], ["Sneha", 1, 24000]].map(([n, w, c]) => <tr key={n}><td>{n}</td><td className="num">{w}</td><td className="num">{money(c as number)}</td></tr>)}</tbody>
-                  </table>
+                <div className="lp-art" aria-hidden="true" {...{ inert: "" }}>
+                  <div className="panel" style={{ padding: 20, display: "grid", gap: 16 }}>
+                    <div className="split-head"><h3>Split between</h3>
+                      <span className="segmented"><button>Equal</button><button>%</button><button className="on">Shares</button><button>Exact</button></span></div>
+                    <div className="chips">{PEOPLE.map(([id, n]) => <span key={id} className="chip" aria-pressed="true"><span className="avatar" style={{ width: 28, height: 28, fontSize: 11, ["--av" as any]: color(id) }}>{n[0]}</span>{n.split(" ")[0]}</span>)}</div>
+                  </div>
                 </div>
               </article>
 
               <article className="lp-feature">
                 <div>
                   <h3>Settle with the fewest payments</h3>
-                  <p>FairSplit nets every balance in the group and suggests who should pay whom. A group of four never needs more than three payments, however many bills there were.</p>
-                  <ul><li>Mark a payment as UPI or cash</li><li>The receiver confirms before balances change</li><li>A full payment history for the group</li></ul>
+                  <p>FairSplit nets every balance in the group and suggests who pays whom. Four people never need more than three payments, however many bills there were.</p>
+                  <ul><li>Pay over UPI from your phone, or record cash</li><li>The receiver confirms before balances change</li><li>Every payment keeps its stamp in the history</li></ul>
                 </div>
-                <div className="panel" aria-hidden="true">
-                  <div className="panel-pad"><h3>Suggested payments · Room 214</h3></div>
-                  <ul className="rows" style={{ borderTop: "1px solid var(--border)" }}>
-                    <li><span className="grow">Rahul pays Priya</span><span className="num">{money(62000)}</span><span className="row-actions"><span className="btn sm">Mark as paid</span></span></li>
-                    <li><span className="grow">Sneha pays Priya</span><span className="num">{money(41050)}</span><span className="badge warn">Pending</span></li>
-                    <li><span className="grow">Arjun pays Priya</span><span className="num">{money(81200)}</span><span className="badge pos">Confirmed</span></li>
-                  </ul>
+                <div className="lp-art" aria-hidden="true" {...{ inert: "" }}>
+                  <HandoffCard from={{ name: "Rahul Mehta", label: "Rahul", color: color("r") }} to={{ name: "Priya Nair", label: "Priya", color: color("p") }} amountCents={34000} status="PENDING" meta="UPI · 21 Oct" />
+                  <HandoffCard from={{ name: "Arjun Rao", label: "Arjun", color: color("a") }} to={{ name: "Priya Nair", label: "Priya", color: color("p") }} amountCents={81200} status="CONFIRMED" meta="Cash · 18 Oct" />
                 </div>
               </article>
 
               <article className="lp-feature">
                 <div>
                   <h3>Budgets with a month-end forecast</h3>
-                  <p>Set a monthly limit per category and get a notification at 80%. The forecast counts recurring bills such as rent once, at their usual amount, and projects only the rest from your daily pace, so paying rent on the 1st doesn't inflate the month.</p>
+                  <p>Set a monthly limit per category and get a nudge at 80%. The forecast counts rent and mess once, at their usual amount, and projects only the rest from your daily pace.</p>
                 </div>
-                <div className="panel" aria-hidden="true">
-                  <table className="table static">
-                    <thead><tr><th>Category</th><th className="right">Budget</th><th className="right">Spent</th><th style={{ width: "34%" }}>Progress</th></tr></thead>
-                    <tbody>
-                      {[["Food", 200000, 121100], ["Transport", 120000, 118000], ["Utilities", 60000, 37475]].map(([n, l, sp]) => {
-                        const pct = Math.round(((sp as number) / (l as number)) * 100);
-                        return <tr key={n}><td>{n}</td><td className="num">{money(l as number)}</td><td className="num">{money(sp as number)}</td>
-                          <td><div className="progress-cell"><div className="bar"><i className={pct >= 80 ? "warn" : ""} style={{ width: `${pct}%` }} /></div><span className="num text-2">{pct}%</span></div></td></tr>;
+                <div className="lp-art" aria-hidden="true" {...{ inert: "" }}>
+                  <div className="panel">
+                    <ul className="rows budget-list">
+                      {BUDGETS.map(([n, l, sp]) => {
+                        const pct = Math.round((sp / l) * 100);
+                        return (
+                          <li key={n}><CategoryIcon name={n} />
+                            <span className="b-name"><b>{n}</b><small className="num">{money(sp)} of {money(l)} · {pct}%</small></span>
+                            <span className="b-left"><b className={`num${sp > l ? " neg" : ""}`}>{sp > l ? `${money(sp - l)} over` : `${money(l - sp)} left`}</b></span>
+                            <div className="bar"><i className={pct > 100 ? "neg" : pct >= 80 ? "warn" : ""} style={{ width: `${Math.min(100, pct)}%` }} /></div>
+                          </li>
+                        );
                       })}
-                    </tbody>
-                  </table>
-                  <p className="panel-pad text-2" style={{ borderTop: "1px solid var(--border)" }}>Projected <b className="num">{money(SAMPLE_TREND.current.projectedCents)}</b> by month end</p>
+                    </ul>
+                  </div>
+                  <div className="panel"><TrendChart trend={SAMPLE_TREND} /></div>
                 </div>
               </article>
             </div>
@@ -177,9 +128,9 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
           <div className="lp-wrap">
             <h2>How it works</h2>
             <ol className="lp-steps">
-              <li><span className="step-no">1</span><h3>Create a group</h3><p>Name it after your room, trip or project, and share the invite code with the others.</p></li>
-              <li><span className="step-no">2</span><h3>Add expenses as they happen</h3><p>Enter the amount, who paid and how to split it. Everyone's balance updates straight away.</p></li>
-              <li><span className="step-no">3</span><h3>Settle up</h3><p>Follow the suggested payments. The person receiving the money confirms it, and the group is square.</p></li>
+              <li className="panel"><span className="step-no">1</span><h3>Start a group</h3><p>Name it after your room, trip or project and share the invite code.</p></li>
+              <li className="panel"><span className="step-no">2</span><h3>Add bills as they happen</h3><p>Amount, who paid, who was in. Everyone's balance updates straight away.</p></li>
+              <li className="panel"><span className="step-no">3</span><h3>Settle up over chai</h3><p>Follow the suggested payments. The receiver confirms, and the group is square.</p></li>
             </ol>
           </div>
         </section>
@@ -187,8 +138,8 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
 
       <footer className="lp-footer">
         <div className="lp-wrap">
-          <span className="logo"><LogoMark size={20} />FairSplit</span>
-          <span>© 2026 FairSplit. Built for students sharing rooms, trips and projects.</span>
+          <span className="logo"><LogoMark size={22} />FairSplit</span>
+          <span>© 2026 FairSplit. Made for students sharing rooms, trips and projects.</span>
           <nav aria-label="Footer"><a href="#features">Features</a><a href="#how">How it works</a><a href="/signin" onClick={to("/signin")}>Sign in</a></nav>
         </div>
       </footer>
