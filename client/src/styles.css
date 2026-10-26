@@ -731,8 +731,8 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   .lp-nav nav { order: 3; width: 100%; gap: 20px; font-size: 14px; }
   .lp-nav .lp-actions .btn { height: 38px; padding: 0 14px; }
   .lp-page-head { padding-top: 28px; padding-bottom: 8px; }
-  .lp-art .ring-figure { flex-direction: column; align-items: stretch; }
-  .lp-art .ring-figure > div:first-child { align-self: center; }
+  :is(.lp-art, .lp-stage) .ring-figure { flex-direction: column; align-items: stretch; }
+  :is(.lp-art, .lp-stage) .ring-figure > div:first-child { align-self: center; }
   .lp-page-head h1 { font-size: 34px; line-height: 40px; }
   .lp-steps-full { padding: 0 16px; gap: 40px; }
   .lp-cta-band { padding: 32px 16px 48px; }
