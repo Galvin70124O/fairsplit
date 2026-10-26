@@ -837,3 +837,9 @@ input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
   .receipt-toggle .chev { display: none; }
   .receipt-sum strong { font-size: 16px; }
 }
+
+/* Session check (GET /api/auth/me): a quiet logo instead of flashing the landing or sign-in page. */
+.boot { min-height: 100vh; display: grid; place-items: center; }
+.boot svg { animation: pulse 1.4s ease-in-out infinite; }
+/* Holds the header's Sign in / Go to app space on /features and /how-it-works until the check answers. */
+.lp-actions-wait { display: inline-block; width: 120px; height: 40px; }

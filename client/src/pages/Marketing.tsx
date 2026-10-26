@@ -9,7 +9,8 @@ import { previewSplit, SplitMethod } from "../split";
 import { Avatar, AvatarRow, BalancePill, CategoryIcon, LogoMark, RingWithLegend, Segmented, memberColor, money } from "../ui";
 import type { PublicPath } from "../App";
 
-type Nav = { path: PublicPath; navigate: (p: PublicPath) => void; signedIn: boolean };
+/** signedIn is undefined while GET /api/auth/me is still answering. */
+type Nav = { path: PublicPath; navigate: (p: PublicPath) => void; signedIn?: boolean };
 
 // ---- Sample data (amounts in paise, like the real app) ----
 export const PEOPLE = [["p", "Priya Nair"], ["r", "Rahul Mehta"], ["s", "Sneha Iyer"], ["a", "Arjun Rao"]] as const;
@@ -53,8 +54,8 @@ export function MarketingShell({ path, navigate, signedIn, children }: Nav & { c
       <header className="lp-wrap lp-nav">
         <a className="logo" href="/" onClick={to("/")}><LogoMark size={28} />FairSplit</a>
         <nav aria-label="Sections">{LINKS.map(link)}</nav>
-        <div className="lp-actions">
-          {signedIn
+        <div className="lp-actions" aria-busy={signedIn === undefined}>
+          {signedIn === undefined ? <span className="lp-actions-wait" aria-hidden="true" /> : signedIn
             ? <a href="/" data-sound="click" className="btn primary" onClick={to("/")}>Go to app <ArrowRight size={16} /></a>
             : <>
                 <a href="/signin" data-sound="click" className="btn ghost" onClick={to("/signin")}>Sign in</a>
@@ -69,7 +70,7 @@ export function MarketingShell({ path, navigate, signedIn, children }: Nav & { c
           <span>© 2026 FairSplit. Made for students sharing rooms, trips and projects.</span>
           <nav aria-label="Footer">
             {LINKS.map(link)}
-            {signedIn ? <a href="/" onClick={to("/")}>Go to app</a> : <a href="/signin" onClick={to("/signin")}>Sign in</a>}
+            {signedIn === undefined ? null : signedIn ? <a href="/" onClick={to("/")}>Go to app</a> : <a href="/signin" onClick={to("/signin")}>Sign in</a>}
           </nav>
         </div>
       </footer>
@@ -87,7 +88,7 @@ export function Cta({ navigate, signedIn, title = "Ready when your room is." }: 
           <h2>{title}</h2>
           <p>Free for students. Start a group, share the invite code, and FairSplit keeps the maths honest.</p>
         </div>
-        {signedIn
+        {signedIn === undefined ? <span className="lp-actions-wait" aria-hidden="true" /> : signedIn
           ? <a href="/" data-sound="click" className="btn primary" onClick={to("/")}>Go to app <ArrowRight size={16} /></a>
           : <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Create your free account <ArrowRight size={16} /></a>}
       </div>
