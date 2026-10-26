@@ -7,7 +7,7 @@ Source of truth: `client/src/styles.css` (tokens and all component CSS) and `cli
 **Principles**
 - Money is integer paise and is only formatted for display (`money()` in `ui.tsx`). The UI never computes balances; the server does.
 - Colour carries meaning and is never the only signal: every amount has a word ("You get", "You owe", "Settled") or a stamp next to it.
-- Cards, not tables. 14px radius, 1px warm borders, almost no shadow. Dashed rules mean "a receipt edge".
+- Cards, not tables. Soft 20px radius, 1px warm borders and a very subtle warm shadow. Dashed rules mean "a receipt edge".
 - Short, kind microcopy. Empty states have a line icon, one sentence and the action that fixes it.
 
 ---
@@ -46,13 +46,13 @@ All text tokens are at least 4.5:1 on both `--bg` and `--panel` (checked with a 
 | Token | Hex | Token | Hex |
 |---|---|---|---|
 | `--bg` | `#171513` | `--brand` | `#4FB8AC` (ink `#10201E`) |
-| `--panel` | `#211E1B` | `--pos` | `#5CC48C` |
-| `--panel-2` | `#2A2622` | `--neg` | `#EB8A70` |
-| `--fill` | `#322D28` | `--warn` / `--warn-ink` | `#E3A74F` |
-| `--border` | `#36312C` | `--settled` / `--settled-ink` | `#ADA69F` |
-| `--border-strong` | `#4A433C` | tints | the matching colour at 12-13% alpha |
-| `--text` | `#F3EEE6` (14.4:1 on cards) | `--text-2` | `#C9C1B5` (9.3:1) |
-| `--text-3` | `#A39B8F` (6.0:1) | `--overlay` | `rgba(0,0,0,.58)` |
+| `--panel` | `#25211E` (lighter cards instead of shadows) | `--pos` | `#5CC48C` |
+| `--panel-2` | `#2E2A26` | `--neg` | `#EB8A70` |
+| `--fill` | `#36312B` | `--warn` / `--warn-ink` | `#E3A74F` |
+| `--border` | `#3B3530` | `--settled` / `--settled-ink` | `#ADA69F` |
+| `--border-strong` | `#4F4840` | tints | the matching colour at 12-13% alpha |
+| `--text` | `#F3EEE6` (13.8:1 on cards) | `--text-2` | `#C9C1B5` (9.0:1) |
+| `--text-3` | `#A39B8F` (5.8:1) | `--overlay` | `rgba(0,0,0,.58)` |
 
 ### Member colours (split ring)
 
@@ -90,10 +90,11 @@ Self-hosted with `@fontsource-variable/bricolage-grotesque` and `@fontsource-var
 ## 3. Shape, space, motion
 
 - Spacing on an 8px grid (4px allowed inside controls). Page column `--page-max: 1100px`, 24px side padding (16px on phones).
-- Radius: cards `--radius-card: 14px`, inputs `--radius: 10px`, small inner pieces `6px`, buttons/pills/chips fully round.
-- Borders: 1px `--border` on cards. Dashed `--border-strong` for receipt tear lines, receipt totals and section dividers inside cards.
-- Shadow: none on cards. `--float-shadow` only on menus, modals, toasts and chart tooltips.
-- Motion: `pop` (menus, modals), `sheet` (bottom sheets, toasts), `pulse` (skeletons), the count-up. `prefers-reduced-motion` disables all of it, and `useCountUp` jumps straight to the value.
+- Radius tokens: cards `--radius-card: 20px`, receipts `--radius-receipt: 18px`, modals and the top corners of phone sheets `--radius-modal: 24px`, menus/toasts/tooltips `--radius-float: 14px`, inputs and selects `--radius: 14px`, small inner pieces `--radius-sm: 8px`. Buttons, pills, chips and segmented controls stay fully round.
+- Borders: 1px `--border` on cards, kept alongside the shadow. Dashed `--border-strong` for receipt tear lines, receipt totals and section dividers inside cards.
+- Depth (light): cards use `--card-shadow`, a warm two-layer shadow (hairline contact + soft spread, brown-tinted, very subtle); `--card-shadow-hover` when they lift. Floating layers (menus, modals, sheets, toasts, the phone "+") use the stronger `--float-shadow`. Primary buttons use `--btn-shadow` (top highlight + soft teal shadow). Dark: no card shadows; cards are slightly lighter surfaces (`--panel #25211E`) instead.
+- Texture: `--grain`, a faint inline-SVG fractal-noise "paper grain" on the light page background (no image file). Off in dark mode, where it reads as dirt.
+- Motion: pages fade in (.2s); buttons press to `scale(.97)`; interactive cards (group cards, receipts, handoffs) lift 2px on hover (hover-capable devices only); list items (`.receipts`, `.rows`, `.group-grid`, `.handoffs`, `.stat-row` children) rise in with a 35ms stagger on first render (fill `backwards`, so hover still works afterwards); the split ring draws itself in on mount and animates data changes (CSS transitions on `stroke-dasharray`/`stroke-dashoffset`); `pop` for menus/modals, `sheet` for bottom sheets and toasts, `pulse` for skeletons, the count-up, and the landing underline `ink`. `prefers-reduced-motion` turns all of it off (the underline is shown already drawn, `useCountUp` jumps to the value).
 - Focus: `:focus-visible` gets a 2px teal outline with 2px offset; inputs get a teal border plus a 3px teal halo.
 
 ---
@@ -123,17 +124,18 @@ A slim gradient track (clay tint → saffron tint → green tint) with a teal kn
 
 ## 5. Other components
 
-- **Buttons** (`.btn`): 40px (32px `.sm`), fully round, 550 weight. `primary` teal, default white with strong border, `ghost` borderless, `danger` clay.
+- **Buttons** (`.btn`): 40px (32px `.sm`), fully round, 550 weight. `primary` teal with `--btn-shadow` (pressed: inset shadow), default white outlined, `ghost` borderless, `danger` clay. **Loading:** `<Spinner />` before the label plus `aria-busy` on the button (e.g. "Saving…").
+- **Inputs**: 44px tall (48px on phones), 14px radius; focus is a teal border plus `--focus-glow` (a 4px teal ring and a soft teal glow). The Add expense amount field is 84px tall with a 60px Bricolage figure (76px / 52px on phones), no spinner arrows.
 - **Segmented control** (`Segmented`): pill track in `--panel-2`; the selected pill is white with a 1px ring. `role="radiogroup"`, arrow keys/Home/End move and select. Used for Equal / % / Shares / Exact and UPI / Cash.
 - **Tabs** (`Tabs`, `TabPanel`): text tabs with a 3px teal underline and optional count bubble (saffron when you have something to do). WAI-ARIA tabs with roving tabindex and arrow keys.
 - **Pills** (`BalancePill`): "You get ₹x" green, "You owe ₹x" clay, "Settled" stone; `them` variant says "Gets back / Owes".
 - **Avatars**: initials on a 20% tint of the member colour with a 1.5px ring of the same colour; overlapping rows get a 2px card-coloured outline.
 - **Participant chips** (Add expense): avatar + first name + tick, `aria-pressed`. Excluded people go grey.
 - **Menus**: 12px radius, float shadow, 36px items. Focus moves to the first item on open, arrows/Home/End move, Esc closes and returns focus, Tab closes.
-- **Modal / bottom sheet** (`Modal`): 18px radius dialog on desktop; on phones a full-width sheet with 22px top corners, a grabber, slide-up, sticky footer. Esc, backdrop click, focus trap and focus return as before. Add/Edit expense uses it on phones (`sheet` prop), over the page you were on.
+- **Modal / bottom sheet** (`Modal`): `--radius-modal` (24px) dialog on desktop; on phones a full-width sheet with 24px top corners, a grabber, slide-up and a sticky footer. Esc, backdrop click, focus trap and focus return. Add/Edit expense uses it on phones (`sheet` prop), over the page you were on.
 - **Toasts**: ink pill (`--inverse-bg`) with a check or alert icon, bottom centre, above the tab bar on phones. Errors are clay.
 - **Skeletons**: `SkeletonCards` (receipt-shaped), `SkeletonRows` (tables), pulsing `--fill`.
-- **Empty states** (`Empty`): dashed-circle line icon, optional bold title, one kind sentence, an action. Examples: "No expenses yet. Chai's on you?", "All square. Nobody owes anybody in Room 214.", "All quiet."
+- **Empty states** (`Empty`): a small original line illustration (`art="chai"` cutting-chai glass, `"notebook"` spiral notebook with pencil, `"piggy"` piggy bank with a coin), drawn in `--text-3` with one saffron accent, on a soft saffron glow; or a lucide line icon (`icon`) for minor cases. Then an optional bold title, one kind sentence, an action. Chai: no expenses, all square. Notebook: no groups, payments, notifications, recurring bills. Piggy bank: no budgets, nothing spent.
 - **Bars**: 8px round; green, saffron from 80% (server status WARNING), clay when over (CRITICAL).
 - **Charts** (Recharts, `TrendChart.tsx`): one teal series, 4px rounded bar tops, dashed outline for the projected rest, dotted horizontal grid, no axis lines, sr-only data table. Colours come from CSS, so they follow the theme.
 - **Tables**: only Admin uses them now: 40px header in `--panel-2`, 52px rows.
@@ -153,6 +155,13 @@ A slim gradient track (clay tint → saffron tint → green tint) with a teal kn
 - Group page: header card (ring + legend, your balance pill, Add expense, Settle up, settings, fairness meter), then tabs: Expenses (receipts under month headings, Show older), Balances, Settle up (suggested handoffs, pending handoffs, stamped payment history), Recurring.
 - Add/Edit expense: big ₹ amount field, description, date, category, group, payer, the segmented split control, chips, per-person inputs for non-equal modes, Repeats monthly, notes, and a live receipt preview (sticky on desktop).
 - Budgets: category rows with icon, "₹x of ₹y · n%", left/over and a status word, a bar each, a total line, and a "Where it went" donut.
+
+### Public pages
+- Routes: `/` (landing), `/features`, `/how-it-works`, `/signin`, `/register`, handled in `App.tsx` with `history.pushState`/`popstate` (the server already serves `index.html` for any non-API path). Each has its own `<title>`; link navigation scrolls to the top, back/forward restore the browser's position.
+- `MarketingShell` (`pages/Marketing.tsx`) gives all three content pages the same header and footer, with the current link marked (`aria-current="page"`, teal underline). Signed-out visitors see Sign in / Get started; signed-in visitors can still open `/features` and `/how-it-works` and see **Go to app**. On phones the section links drop to a second header row.
+- Landing: hero with a hand-drawn SVG underline under "shared rooms" that inks itself in, a stack of "papers on a table" (split ring card, receipt, handoff) tilted and overlapping that straighten when you hover the stack, then short teasers linking to "See all features →" and "See how it works →", and a sign-up band.
+- `/features`: seven sections (4 split modes, fewest payments, UPI, recurring bills, forecast, budgets, fairness meter), each with a snippet built from the real components. The split-modes snippet is live: its segmented control recomputes shares with `previewSplit()` from `split.ts`. Other snippets are decorative (`aria-hidden`, `inert`).
+- `/how-it-works`: four numbered steps (create a group, add expenses, see who owes whom, settle with UPI), each beside a mini illustration from the components, then the call to action.
 
 ---
 
