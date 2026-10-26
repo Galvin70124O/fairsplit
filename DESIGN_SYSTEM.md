@@ -122,7 +122,7 @@ Rubber-stamp status: uppercase, letter-spaced, double-ruled border, tilted −3�
 A spirit level on the group header. One measure drives everything: the largest overpayment (what the person who has fronted the most paid beyond their own share) as a share of the group's spending, scaled by the most that's possible ((n−1)/n, when one person paid for everything). 0 = perfectly even.
 - The bubble rests on the centre mark when the group is even and drifts toward the end labelled with that person's name (the other end reads "Everyone else"), as far as the measure says.
 - Verdict from the same measure: under 10% "Very even", under 25% "Fairly even", under 50% "A bit lopsided", else "Lopsided".
-- The sentence states the amount and its share of spending ("Arjun has paid ₹6,057.86 more than their share, 4% of the group's spending"), prefixed "Close to even." when very even.
+- The sentence states the amount and its share of spending ("Arjun has paid ₹6,057.86 more than their share, 4% of the group's spending"). The verdict word in the heading carries the judgement, so the sentence doesn't repeat it.
 - Data from `GET /api/groups/:id/shares?months=3`, current members only. Display only; it never feeds balances.
 
 ---
@@ -134,7 +134,7 @@ A spirit level on the group header. One measure drives everything: the largest o
 - **Segmented control** (`Segmented`): pill track in `--panel-2`; the selected pill is white with a 1px ring. `role="radiogroup"`, arrow keys/Home/End move and select. Used for Equal / % / Shares / Exact and UPI / Cash.
 - **Tabs** (`Tabs`, `TabPanel`): text tabs with a 3px teal underline and optional count bubble (saffron when you have something to do). WAI-ARIA tabs with roving tabindex and arrow keys.
 - **Pills** (`BalancePill`): "You get ₹x" green, "You owe ₹x" clay, "Settled" stone; `them` variant says "Gets back / Owes".
-- **Avatars**: overlapping stacks (`AvatarRow`) show one initial per avatar with a 6px overlap, so no letter is ever clipped; single avatars show up to two initials. Overview and Expenses colour payer avatars with the same member colours as the group page (from the `/groups` data those pages already load).
+- **Avatars**: overlapping stacks (`AvatarRow`) show one initial per avatar with a 6px overlap, so no letter is ever clipped; single avatars show up to two initials. Single-initial avatars use a 48% font (e.g. the 20px payer avatar on receipts has a 10px letter). Overview and Expenses colour payer avatars with the same member colours as the group page (from the `/groups` data those pages already load).
 - **Avatar details**: initials on a 20% tint of the member colour with a 1.5px ring of the same colour; overlapping rows get a 2px card-coloured outline.
 - **Participant chips** (Add expense): avatar + first name + tick, `aria-pressed`. Excluded people go grey.
 - **Menus**: 12px radius, float shadow, 36px items. Focus moves to the first item on open, arrows/Home/End move, Esc closes and returns focus, Tab closes.
