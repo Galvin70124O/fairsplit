@@ -495,7 +495,11 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .sheet-form .form-body { padding: 0; }
 
 /* Filters (Expenses) */
-.filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+/* Wraps instead of squeezing: search grows widest; selects and the month picker keep room for their text. */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.filters > * { flex: 1 1 170px; min-width: 0; }
+.filters > input[type="search"] { flex: 2 1 260px; }
+.filters > input[type="month"] { flex: 1 1 180px; }
 .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding: 14px 20px; }
 .list-foot .text-2 b { color: var(--text); }
 
@@ -622,8 +626,8 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   .group-hero { grid-template-columns: minmax(0, 1fr); padding: 20px; }
   .group-hero .hero-side { justify-content: space-between; }
   .handoff-amount strong { font-size: 30px; }
-  .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .filters > :first-child { grid-column: 1 / -1; }
+  .filters > * { flex-basis: calc(50% - 4px); }
+  .filters > input[type="search"] { flex-basis: 100%; }
   .form-body { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .person { grid-template-columns: minmax(0, 1fr) 104px; }
   .modal-backdrop { place-items: end stretch; padding: 0; }

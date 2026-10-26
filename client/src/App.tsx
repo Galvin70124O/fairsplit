@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, House, LogOut, Moon, PiggyBank, Plus, ReceiptText, ShieldCheck, Sun, UserRound, Users } from "lucide-react";
-import { api, clearSession, getToken, isDemoSession, setDemoToken } from "./api";
+import { api, clearSession, getToken, isDemoSession, newPageView, setDemoToken } from "./api";
 import { Avatar, LogoMark, User, useDismiss, usePhone } from "./ui";
 import AddExpense from "./AddExpense";
 import Auth from "./pages/Auth";
@@ -77,6 +77,8 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const go = (p: string) => {
     if (isSheet(page) && !isSheet(p)) setVersion(v => v + 1);
+    // A new page gets fresh data; a sheet opening over the current page (phones) shares the page's requests.
+    if (!(phone && isSheet(p))) newPageView();
     setPage(p);
     if (!(phone && isSheet(p))) window.scrollTo(0, 0);
   };

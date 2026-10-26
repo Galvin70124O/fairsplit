@@ -23,6 +23,15 @@ const MODES: { value: SplitMethod; label: string; aria: string }[] = [
   { value: "SHARES", label: "Shares", aria: "Shares" }, { value: "EXACT", label: "Exact", aria: "Exact amounts" },
 ];
 
+// New expenses start in the category you used last, else Food (the list is alphabetical, so the first item was Entertainment).
+const LAST_CATEGORY = "fairsplit_last_category";
+function defaultCategory(cats: { id: string; name: string }[]) {
+  let last: string | null = null;
+  try { last = localStorage.getItem(LAST_CATEGORY); } catch { /* storage unavailable */ }
+  return cats.find(c => c.id === last)?.id ?? cats.find(c => c.name === "Food")?.id ?? cats[0]?.id ?? "";
+}
+const rememberCategory = (id: string) => { try { localStorage.setItem(LAST_CATEGORY, id); } catch { /* storage unavailable */ } };
+
 export default function AddExpense({ go, groupId, select, expenseId, sheet, onClose }: Props) {
   const [cats, setCats] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
@@ -60,7 +69,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         setCats(c);
         setGroups(g);
         setMe(u);
-        if (!e) return setF(v => ({ ...v, categoryId: c[0]?.id || "", payerId: u.id }));
+        if (!e) return setF(v => ({ ...v, categoryId: defaultCategory(c), payerId: u.id }));
         const method: SplitMethod = e.splitMethod === "CUSTOM" ? "EXACT" : e.splitMethod;
         const vals = editValues(e.splitMethod, e.participants);
         prefill.current = {
@@ -162,6 +171,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
           ...(!expenseId && repeatDay && { repeatMonthly: { dayOfMonth: repeatDay } }),
         }),
       });
+      rememberCategory(f.categoryId);
       toast(expenseId ? "Changes saved" : repeatDay ? `Added ${f.description}. It repeats on day ${repeatDay} each month.` : `Added ${f.description}`);
       // Open the group this expense was saved to, which may differ from the one App last selected.
       if (isGroup) select?.(f.groupId);
