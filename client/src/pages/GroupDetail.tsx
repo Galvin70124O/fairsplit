@@ -138,7 +138,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
       </section>
 
       <div ref={tabsRef}>
-        <Tabs id="group" label="Group sections" value={tab} onChange={setTab} tabs={[
+        <Tabs id="group" label="Group sections" value={tab} onChange={setTab} sound tabs={[
           { id: "expenses", label: "Expenses", count: g._count.expenses },
           { id: "balances", label: "Balances" },
           { id: "settle", label: "Settle up", count: myActions, tone: "warn" },

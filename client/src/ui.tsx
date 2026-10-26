@@ -269,13 +269,13 @@ function roving<T extends string>(e: KeyboardEvent, values: T[], value: T, pick:
 }
 
 /** Accessible tabs (automatic activation). Panels use id `${id}-panel-${tab}` and aria-labelledby `${id}-tab-${tab}`. */
-export function Tabs<T extends string>({ id, tabs, value, onChange, label }: {
-  id: string; tabs: { id: T; label: string; count?: number; tone?: "warn" }[]; value: T; onChange: (v: T) => void; label: string;
+export function Tabs<T extends string>({ id, tabs, value, onChange, label, sound }: {
+  id: string; tabs: { id: T; label: string; count?: number; tone?: "warn" }[]; value: T; onChange: (v: T) => void; label: string; sound?: boolean;
 }) {
   return (
     <div className="tabs" role="tablist" aria-label={label} onKeyDown={e => roving(e, tabs.map(t => t.id), value, onChange)}>
       {tabs.map(t => (
-        <button key={t.id} type="button" role="tab" id={`${id}-tab-${t.id}`} data-value={t.id} aria-selected={value === t.id} aria-controls={`${id}-panel-${t.id}`}
+        <button key={t.id} type="button" role="tab" id={`${id}-tab-${t.id}`} data-value={t.id} data-sound={sound ? "click" : undefined} aria-selected={value === t.id} aria-controls={`${id}-panel-${t.id}`}
           tabIndex={value === t.id ? 0 : -1} onClick={() => onChange(t.id)}>
           {t.label}{t.count !== undefined && t.count > 0 && <span className={`count${t.tone ? ` ${t.tone}` : ""}`}>{t.count}</span>}
         </button>

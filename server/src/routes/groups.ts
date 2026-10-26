@@ -57,8 +57,11 @@ groupsRouter.get("/:id/shares",async(req,res)=>{
     prisma.expense.aggregate({where:inWindow,_sum:{amountCents:true},_count:true}),
   ]);
   const paidBy=new Map(paid.map(p=>[p.payerId,p._sum.amountCents??0])),shareOf=new Map(shares.map(s=>[s.userId,s._sum.shareCents??0]));
+  // People who have left still paid for, or shared, expenses in the window; they're totalled together so members + formerMembers = totalCents.
+  const current=new Set(members.map(m=>m.userId)),former=(rows:[string,number][])=>rows.reduce((a,[id,v])=>a+(current.has(id)?0:v),0);
   res.json({months,from:from.toISOString(),expenseCount:total._count,totalCents:total._sum.amountCents??0,
-    members:members.map(m=>({userId:m.userId,name:m.user.name,paidCents:paidBy.get(m.userId)??0,shareCents:shareOf.get(m.userId)??0}))});
+    members:members.map(m=>({userId:m.userId,name:m.user.name,paidCents:paidBy.get(m.userId)??0,shareCents:shareOf.get(m.userId)??0})),
+    formerMembers:{paidCents:former([...paidBy]),shareCents:former([...shareOf])}});
 });
 const settlementInput=z.object({receiverId:z.string(),amount:z.coerce.number().positive(),method:z.enum(["UPI","CASH"]),reference:z.string().trim().max(64).optional()});
 // The signed-in user records a payment they made to another member; it stays PENDING until the receiver confirms.

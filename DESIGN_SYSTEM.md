@@ -102,7 +102,7 @@ Self-hosted with `@fontsource-variable/bricolage-grotesque` and `@fontsource-var
 
 ### Split ring (`SplitRing`, `RingWithLegend` in `ui.tsx`)
 The logo's split circle grown into a donut: one segment per member, 2-3px surface gaps between segments, track in `--fill`. Used on:
-- the group header: each member's share of the group's spending over the last 3 UTC months (current month plus the two before), from every expense via `GET /api/groups/:id/shares?months=3`;
+- the group header: each member's share of the group's spending over the last 3 UTC months (current month plus the two before), from every expense via `GET /api/groups/:id/shares?months=3`. People who have left appear as one grey (`--settled`) "Former members" slice;
 - receipt cards ("View split"): how that expense was split;
 - group cards: a small membership ring (equal segments in member colours);
 - Budgets: spending by category.

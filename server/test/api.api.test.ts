@@ -172,6 +172,29 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       const sum = (k: string) => r.body.members.reduce((a: number, m: any) => a + m[k], 0);
       expect(sum("paidCents")).toBe(r.body.totalCents);
       expect(sum("shareCents")).toBe(r.body.totalCents);
+      expect(r.body.formerMembers).toEqual({ paidCents: 0, shareCents: 0 });
+    });
+
+    it("totals people who have left as formerMembers", async () => {
+      const h = await groupWith(users.Owner, [users.Member, users.Other]);
+      const post = async (payer: U, people: U[], amount: string) =>
+        expect((await as(payer).post("/api/expenses", equalExpense(h.id, payer, people, amount))).status).toBe(201);
+      await post(users.Other, [users.Owner, users.Other], "100");    // Other paid 100, share 50; Owner owes Other 50
+      await post(users.Owner, [users.Owner, users.Member], "60");    // 30 each
+      // Other can only leave once settled: Owner pays the 50 and Other confirms.
+      const pay = (await as(users.Owner).post(`/api/groups/${h.id}/settlements`, { receiverId: users.Other.id, amount: "50", method: "CASH" })).body;
+      expect((await as(users.Other).post(`/api/settlements/${pay.id}/confirm`)).status).toBe(200);
+      expect((await as(users.Other).post(`/api/groups/${h.id}/leave`)).status).toBe(204);
+
+      const r = await as(users.Owner).get(`/api/groups/${h.id}/shares`);
+      expect(r.body.members.map((m: any) => m.userId).sort()).toEqual([users.Owner.id, users.Member.id].sort());
+      expect(r.body.formerMembers).toEqual({ paidCents: 10000, shareCents: 5000 });
+      const u = byUser(r.body);
+      expect(u[users.Owner.id]).toMatchObject({ paidCents: 6000, shareCents: 8000 });
+      expect(u[users.Member.id]).toMatchObject({ paidCents: 0, shareCents: 3000 });
+      const sum = (k: string) => r.body.members.reduce((a: number, m: any) => a + m[k], 0) + r.body.formerMembers[k];
+      expect(sum("paidCents")).toBe(r.body.totalCents);
+      expect(sum("shareCents")).toBe(r.body.totalCents);
     });
 
     it("widens the window with months", async () => {
