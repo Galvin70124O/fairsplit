@@ -14,12 +14,38 @@ const Underline = () => (
   </svg>
 );
 
+/* Tiny original line drawings for the teasers: ink in currentColor, one teal or saffron accent each. */
+const Mini = ({ children }: { children: React.ReactNode }) => (
+  <svg className="mini" width="44" height="44" viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+const MINI = {
+  // A circle cut into four uneven slices, one lifted out.
+  split: <Mini><path d="M22 6a16 16 0 0 1 15.4 11.6L22 22Z" fill="var(--brand)" fillOpacity=".2" stroke="var(--brand)" strokeWidth="1.8" /><path d="M20 24 4.9 28.3A16 16 0 0 1 20 6v18Z" stroke="currentColor" strokeWidth="1.8" /><path d="M21.5 25.5 36.8 21A16 16 0 0 1 9 34.6Z" stroke="currentColor" strokeWidth="1.8" /></Mini>,
+  // Three people, three arrows converging on one: fewest payments.
+  fewest: <Mini><circle cx="8" cy="9" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="8" cy="22" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="8" cy="35" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="36" cy="22" r="5" fill="var(--brand)" fillOpacity=".2" stroke="var(--brand)" strokeWidth="1.8" /><path d="M13 10.5 29 19M13 22h16M13 33.5 29 25" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.5 2.5" /><path d="m27 17 3.5 2.3-1.8 3.7" stroke="var(--brand)" strokeWidth="1.6" /></Mini>,
+  // A phone with a tap ripple: UPI in one tap.
+  upi: <Mini><rect x="11" y="4" width="20" height="36" rx="4" stroke="currentColor" strokeWidth="1.8" /><path d="M18 8h6" stroke="currentColor" strokeWidth="1.6" /><circle cx="21" cy="24" r="3" fill="var(--brand)" stroke="var(--brand)" strokeWidth="1.6" /><path d="M14.5 24a6.5 6.5 0 0 1 13 0M11.5 24a9.5 9.5 0 0 1 19 0" stroke="var(--brand)" strokeWidth="1.5" strokeOpacity=".6" /></Mini>,
+  // Three heads around a table: a group.
+  group: <Mini><circle cx="12" cy="14" r="4.5" stroke="currentColor" strokeWidth="1.8" /><circle cx="32" cy="14" r="4.5" stroke="currentColor" strokeWidth="1.8" /><circle cx="22" cy="10" r="4.5" fill="var(--warn)" fillOpacity=".25" stroke="var(--warn)" strokeWidth="1.8" /><path d="M6 32h32M10 32v6M34 32v6" stroke="currentColor" strokeWidth="1.8" /><path d="M5 27c1-4 4-6 7-6s6 2 7 6M25 27c1-4 4-6 7-6s6 2 7 6" stroke="currentColor" strokeWidth="1.6" /></Mini>,
+  // A small receipt with a torn edge.
+  receipt: <Mini><path d="M11 5h22v32l-3.7-2.4-3.6 2.4-3.7-2.4-3.7 2.4-3.6-2.4L11 37Z" stroke="currentColor" strokeWidth="1.8" /><path d="M16 13h12M16 19h8M16 25h12" stroke="currentColor" strokeWidth="1.5" strokeOpacity=".55" /><path d="M24 19h4" stroke="var(--warn)" strokeWidth="2" /></Mini>,
+  // A tiny split ring.
+  ring: <Mini><circle cx="22" cy="22" r="14" stroke="var(--fill)" strokeWidth="6" /><path d="M22 8a14 14 0 0 1 13.3 9.7" stroke="var(--m1)" strokeWidth="6" /><path d="M35.9 20.6A14 14 0 0 1 24.6 35.8" stroke="var(--m2)" strokeWidth="6" /><path d="M21.4 36A14 14 0 0 1 8.2 25.4" stroke="var(--m3)" strokeWidth="6" /><path d="M8 22.4A14 14 0 0 1 19.4 8.2" stroke="var(--m4)" strokeWidth="6" /></Mini>,
+  // Two circles, a hand-off arrow and a tick: settled.
+  settle: <Mini><circle cx="9" cy="22" r="5.5" stroke="currentColor" strokeWidth="1.8" /><circle cx="35" cy="22" r="5.5" stroke="currentColor" strokeWidth="1.8" /><path d="M16 22h11" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.5 2.5" /><path d="m25 19 3 3-3 3" stroke="currentColor" strokeWidth="1.6" /><circle cx="35" cy="9" r="5" fill="var(--pos)" fillOpacity=".18" stroke="var(--pos)" strokeWidth="1.6" /><path d="m32.8 9 1.6 1.6 3-3" stroke="var(--pos)" strokeWidth="1.6" /></Mini>,
+};
+
 const TEASE_FEATURES = [
-  ["Four ways to split", "Equal, %, shares or exact. Every paisa adds up."],
-  ["Fewest payments", "FairSplit works out who pays whom to square up."],
-  ["UPI in one tap", "Pay from your phone, then the receiver confirms."],
+  ["Four ways to split", "Equal, %, shares or exact. Every paisa adds up.", MINI.split],
+  ["Fewest payments", "FairSplit works out who pays whom to square up.", MINI.fewest],
+  ["UPI in one tap", "Pay from your phone, then the receiver confirms.", MINI.upi],
 ] as const;
-const TEASE_STEPS = ["Create a group", "Add expenses", "See who owes whom", "Settle with UPI"];
+const TEASE_STEPS = [
+  ["Create a group", "Name it, share the invite code.", MINI.group],
+  ["Add expenses", "Who paid, and who was in on it.", MINI.receipt],
+  ["See who owes whom", "Balances update straight away.", MINI.ring],
+  ["Settle with UPI", "Pay, they confirm, all square.", MINI.settle],
+] as const;
 
 export default function Landing(nav: Nav) {
   const to = (p: PublicPath) => (e: React.MouseEvent) => { e.preventDefault(); nav.navigate(p); };
@@ -48,7 +74,7 @@ export default function Landing(nav: Nav) {
         <div className="lp-wrap">
           <h2>Built around how hostel rooms actually spend</h2>
           <div className="teasers">
-            {TEASE_FEATURES.map(([t, d]) => <div key={t} className="panel teaser"><h3>{t}</h3><p>{d}</p></div>)}
+            {TEASE_FEATURES.map(([t, d, art]) => <div key={t} className="panel teaser">{art}<h3>{t}</h3><p>{d}</p></div>)}
           </div>
           <a className="more-link" href="/features" onClick={to("/features")}>See all features <ArrowRight size={16} /></a>
         </div>
@@ -58,7 +84,12 @@ export default function Landing(nav: Nav) {
         <div className="lp-wrap">
           <h2>How it works</h2>
           <ol className="teaser-steps">
-            {TEASE_STEPS.map((s, i) => <li key={s}><span className="step-no">{i + 1}</span>{s}</li>)}
+            {TEASE_STEPS.map(([t, d, art], i) => (
+              <li key={t} className="panel">
+                <span className="step-top"><span className="step-no">{i + 1}</span>{art}</span>
+                <h3>{t}</h3><p>{d}</p>
+              </li>
+            ))}
           </ol>
           <a className="more-link" href="/how-it-works" onClick={to("/how-it-works")}>See how it works <ArrowRight size={16} /></a>
         </div>

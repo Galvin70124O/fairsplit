@@ -187,7 +187,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   background: color-mix(in srgb, var(--av, var(--settled)) 20%, var(--panel)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--av, var(--settled)) 55%, transparent); }
 .avatar-btn { padding: 0; border: 0; background: none; border-radius: 50%; display: inline-grid; }
 .avatar-row { display: inline-flex; align-items: center; }
-.avatar-row .avatar + .avatar { margin-left: -8px; }
+.avatar-row .avatar + .avatar { margin-left: -6px; }  /* with one initial each, every letter stays clear of the next avatar */
 .avatar-row .avatar { outline: 2px solid var(--panel); }
 
 /* Demo workspace banner */
@@ -367,8 +367,15 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .fairness-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 .fairness-head b { font-weight: 650; }
 .fairness-head span { color: var(--text-2); }
-.fair-track { position: relative; height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--neg-bg), var(--warn-bg) 50%, var(--pos-bg)); border: 1px solid var(--border); }
-.fair-track > i { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: var(--panel); border: 3px solid var(--brand); transform: translate(-50%, -50%); }
+/* Spirit level: a tube with a centre mark; the bubble drifts toward whoever has been fronting the money. */
+.level { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
+.level-end { white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.level-end:last-child { color: var(--text-2); font-weight: 600; text-align: right; }
+.level-tube { position: relative; height: 14px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: linear-gradient(90deg, var(--warn-bg), var(--pos-bg) 40%, var(--pos-bg) 60%, var(--warn-bg) 80%, var(--neg-bg)); }
+.level-mark { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--border-strong); }
+.level-bubble { position: absolute; top: 50%; width: 26px; height: 10px; border-radius: 999px; transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--brand) 22%, var(--panel)); border: 2px solid var(--brand); transition: left .6s cubic-bezier(.2, .8, .2, 1); }
 .fairness small { color: var(--text-3); }
 
 /* Tabs */
@@ -590,7 +597,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 /* Papers on a table: tilted and overlapping; hovering the stack straightens them. */
 .lp-stage .paper { transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
 .lp-stage .paper:nth-child(1) { transform: rotate(-1.5deg); }
-.lp-stage .paper:nth-child(2) { transform: rotate(1.8deg) translateX(14px); margin-top: -12px; position: relative; z-index: 1; }
+.lp-stage .paper:nth-child(2) { transform: translateX(14px);  /* the receipt lies flat so its rows stay level */ margin-top: -12px; position: relative; z-index: 1; }
 .lp-stage .paper:nth-child(3) { transform: rotate(-2.4deg) translateX(-6px); margin-top: -14px; position: relative; z-index: 2; max-width: 360px; justify-self: end; width: 100%; }
 .lp-stage .paper > * { box-shadow: var(--float-shadow); }
 .lp-stage:hover .paper { transform: none; }
@@ -620,10 +627,14 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .step-no { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 50%; border: 1.5px dashed var(--brand); color: var(--brand); font-family: var(--font-display); font-weight: 700; font-size: 17px; }
 /* Landing teasers. */
 .teasers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
-.teaser { padding: 20px; display: grid; gap: 6px; }
+.teaser { padding: 20px; display: grid; gap: 6px; align-content: start; }
+.mini { color: var(--text-2); margin-bottom: 6px; }
 .teaser p { color: var(--text-2); }
-.teaser-steps { list-style: none; margin: 28px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 28px; }
-.teaser-steps li { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.teaser-steps { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.teaser-steps li { padding: 18px; display: grid; gap: 6px; align-content: start; }
+.teaser-steps .step-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.teaser-steps .mini { margin: 0; }
+.teaser-steps p { color: var(--text-2); }
 .teaser-steps .step-no { width: 32px; height: 32px; font-size: 14px; }
 .more-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 24px; font-weight: 600; }
 .more-link svg { transition: transform .15s; }
@@ -658,6 +669,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   .lp-steps-full > li { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .lp-steps-full > li:nth-child(even) .step-text { order: 0; }
   .teasers { grid-template-columns: minmax(0, 1fr); }
+  .teaser-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Phone */
@@ -737,7 +749,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   .lp-steps-full { padding: 0 16px; gap: 40px; }
   .lp-cta-band { padding: 32px 16px 48px; }
   .lp-cta-band .panel { padding: 22px 20px; }
-  .lp-stage .paper:nth-child(2) { transform: rotate(1.4deg) translateX(6px); }
+  .lp-stage .paper:nth-child(2) { transform: translateX(6px); }
   .lp-stage .paper:nth-child(3) { transform: rotate(-1.8deg); }
   .underlined { white-space: normal; }
   .lp-wrap { padding: 0 16px; }
@@ -794,3 +806,35 @@ input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
 /* The big amount field has no spinner arrows; they crowd the figure. */
 .amount-input input::-webkit-inner-spin-button, .amount-input input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .amount-input input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* Collapsible receipts (group page): one compact row; the split lines unfold with a height animation. */
+.receipt-title { display: block; min-width: 0; }
+.receipt.collapsible .receipt-top { grid-template-columns: minmax(0, 1fr) auto; gap: 2px; padding: 6px 8px 6px 6px; }
+.receipt-toggle { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 16px; gap: 12px; align-items: center;
+  padding: 8px 6px 8px 10px; border: 0; border-radius: 14px; background: none; color: inherit; text-align: left; font: inherit; }
+.receipt-toggle:hover { background: var(--panel-2); }
+.receipt-toggle:focus-visible { outline-offset: -2px; border-radius: 14px; }
+.receipt-sum { display: grid; justify-items: end; gap: 2px; }
+.receipt-sum strong { font-family: var(--font-display); font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.receipt-sum small { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.receipt-sum small b { color: var(--text); font-weight: 600; }
+.receipt-toggle .chev { color: var(--text-3); transition: transform .25s ease; }
+.receipt.open .receipt-toggle .chev { transform: rotate(180deg); }
+.receipt-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1); }
+.receipt.open .receipt-body { grid-template-rows: 1fr; }
+/* Reaches 1px over the card border so the tear-line notches can still cover it. */
+.receipt-body > div { min-height: 0; overflow: hidden; margin: 0 -1px; padding: 0 1px; }
+@media (max-width: 760px) {
+  .receipt-toggle { grid-template-columns: 36px minmax(0, 1fr) auto 14px; gap: 10px; padding: 6px 4px 6px 6px; }
+  .receipt.collapsible .receipt-top { padding: 4px 4px 4px 4px; }
+}
+
+@media (max-width: 400px) { .teaser-steps { grid-template-columns: minmax(0, 1fr); } }
+/* Compact receipt rows: one line each for the title and the payer, however narrow the screen. */
+.receipt.collapsible .receipt-title b, .receipt.collapsible .receipt-title small > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+.receipt.collapsible .receipt-title small { flex-wrap: nowrap; }
+@media (max-width: 760px) {
+  .receipt-toggle { grid-template-columns: 36px minmax(0, 1fr) auto; }
+  .receipt-toggle .chev { display: none; }
+  .receipt-sum strong { font-size: 16px; }
+}
