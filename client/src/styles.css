@@ -312,7 +312,6 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .receipt-title { min-width: 0; }
 .receipt-title b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .receipt-title small { display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12.5px; margin-top: 2px; overflow: hidden; white-space: nowrap; }
-.receipt-title small .avatar { font-size: 9px; }
 .receipt-amount { display: flex; align-items: center; gap: 4px; }
 .receipt-amount strong { font-family: var(--font-display); font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The tear line: dashed rule with two half-circle notches cut into the card edges. */

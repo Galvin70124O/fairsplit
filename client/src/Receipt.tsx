@@ -43,7 +43,7 @@ export default function ReceiptCard({ expense: e, meId, ownerId, colorOf, showGr
       <span className="receipt-title">
         <b>{e.description}</b>
         <small>
-          <Avatar name={e.payer.name} size={16} color={colorOf?.(e.payer.id) ?? (full ? color(e.payer.id, index(e.payer.id)) : undefined)} />
+          <Avatar name={e.payer.name} size={20} single color={colorOf?.(e.payer.id) ?? (full ? color(e.payer.id, index(e.payer.id)) : undefined)} />
           <span>{paidByMe ? "You paid" : `${firstName(e.payer.name)} paid`} · {shortDate(e.date)}{showGroup ? ` · ${e.group?.name ?? "Personal"}` : ""}</span>
         </small>
       </span>

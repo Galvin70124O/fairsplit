@@ -53,7 +53,7 @@ export function FairnessMeter({ s, meId }: { s: Shares; meId?: string }) {
     <div className="fairness">
       <div className="fairness-head">
         <b>Who's been paying · {verdict}</b>
-        <span>{lean < 0.1 && top ? `Close to even. ${sentence}` : sentence}</span>
+        <span>{sentence}</span>
       </div>
       <div className="level" role="meter" aria-label="How evenly the group has paid" aria-valuemin={0} aria-valuemax={100}
         aria-valuenow={Math.round((1 - lean) * 100)} aria-valuetext={`${verdict}. ${sentence}`}>

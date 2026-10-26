@@ -58,7 +58,7 @@ export const initials = (name: string) =>
 export function Avatar({ name, size = 28, color, single }: { name: string; size?: number; color?: string; single?: boolean }) {
   return (
     <span className="avatar" title={name} aria-hidden="true"
-      style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.38)), ...(color ? { ["--av" as any]: color } : {}) }}>
+      style={{ width: size, height: size, fontSize: single ? Math.round(size * 0.48) : Math.max(9, Math.round(size * 0.38)), ...(color ? { ["--av" as any]: color } : {}) }}>
       {single ? initials(name).slice(0, 1) : initials(name)}
     </span>
   );
