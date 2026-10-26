@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { Check } from "lucide-react";
-import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, memberColor } from "./ui";
+import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, memberColor, Spinner } from "./ui";
 import { useToast } from "./toast";
 import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
@@ -333,7 +333,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
       {!sheet && (
         <div className="actions">
           <ErrorText text={err} />
-          <button data-sound="click" className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+          <button data-sound="click" className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""} aria-busy={saving}>{saving && <Spinner />}{saveLabel}</button>
           <button type="button" data-sound="click" className="btn block" onClick={cancel}>Cancel</button>
         </div>
       )}
@@ -345,7 +345,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
       <Modal open wide title={title} onClose={cancel}
         footer={<>
           <button type="button" data-sound="click" className="btn" onClick={cancel}>Cancel</button>
-          <button type="submit" form="expense-form" data-sound="click" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+          <button type="submit" form="expense-form" data-sound="click" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""} aria-busy={saving}>{saving && <Spinner />}{saveLabel}</button>
         </>}>
         <form id="expense-form" className="sheet-form" onSubmit={submit}>
           {fields}

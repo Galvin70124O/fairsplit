@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Coffee, Plus, Users } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import { api } from "../api";
 import ReceiptCard from "../Receipt";
 import TrendChart, { Trend } from "../TrendChart";
-import { BalancePill, Empty, ErrorText, Loading, Skeleton, SkeletonCards, User, money, useCountUp } from "../ui";
+import { BalancePill, Empty, ErrorText, Loading, Skeleton, User, money, useCountUp } from "../ui";
 
 type GroupBalance = { id: string; name: string; members: number; balance: number };
 
@@ -113,7 +113,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
                     meId={me?.id} showGroup onEdit={onEdit} onDeleted={load} />
                 ))}
               </div>
-            ) : <div className="panel"><Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first one and FairSplit will do the maths." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} /></div>}
+            ) : <div className="panel"><Empty art="chai" title="No expenses yet" text="Chai's on you? Add the first one and FairSplit will do the maths." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} /></div>}
           </section>
         </div>
 
@@ -132,7 +132,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
                     </li>
                   ))}
                 </ul>
-              ) : <Empty icon={Users} text="No groups yet. Start one for your room, trip or project team." action={<button className="link" onClick={() => go("groups")}>Create a group</button>} />}
+              ) : <Empty art="notebook" text="No groups yet. Start one for your room, trip or project team." action={<button className="link" onClick={() => go("groups")}>Create a group</button>} />}
             </div>
           </section>
 
@@ -149,7 +149,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
                     </li>
                   ))}
                 </ul>
-              ) : <Empty text="Nothing spent this month. Your wallet says thanks." />}
+              ) : <Empty art="piggy" text="Nothing spent this month. Your wallet says thanks." />}
             </div>
           </section>
         </aside>

@@ -1,6 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
-import { Users } from "lucide-react";
 import { AvatarRow, BalancePill, Empty, ErrorText, Modal, PageHead, Skeleton, SplitRing, User, memberColors, orderMembers } from "../ui";
 import { useToast } from "../toast";
 
@@ -53,7 +52,7 @@ export default function Groups({ me, openGroup }: { me?: User; openGroup: (id: s
           })}
         </div>
       ) : (
-        <div className="panel"><Empty icon={Users} title="No groups yet" text="Start one for your room, a trip or a project team, then share the invite code."
+        <div className="panel"><Empty art="notebook" title="No groups yet" text="Start one for your room, a trip or a project team, then share the invite code."
           action={<button data-sound="click" className="btn primary sm" onClick={() => setDialog("create")}>Create a group</button>} /></div>
       )}
 

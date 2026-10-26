@@ -1,6 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
-import { PiggyBank } from "lucide-react";
 import { CategoryIcon, Empty, ErrorText, Modal, PageHead, RingWithLegend, SkeletonCards, memberColor, money } from "../ui";
 import { useToast } from "../toast";
 
@@ -78,7 +77,7 @@ export default function Budgets() {
           </aside>
         </div>
       ) : (
-        <div className="panel"><Empty icon={PiggyBank} title={`No budgets for ${label}`} text="Set a limit or two so month-end isn't a surprise."
+        <div className="panel"><Empty art="piggy" title={`No budgets for ${label}`} text="Set a limit or two so month-end isn't a surprise."
           action={<button data-sound="click" className="btn primary sm" onClick={() => setEditing({ categoryId: cats[0]?.id ?? "", limit: "" })}>Set a budget</button>} /></div>
       )}
 

@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { Bell, ChevronRight, LogOut, Moon, PiggyBank, ShieldCheck, Sun, Volume2 } from "lucide-react";
 import { play, setSoundsEnabled, soundsEnabled } from "../feedback";
-import { Avatar, ErrorText, Loading, PageHead } from "../ui";
+import { Avatar, ErrorText, Loading, PageHead, Spinner } from "../ui";
 import { useToast } from "../toast";
 
 /** Same rule as the server: "name@handle", e.g. priya.nair@okhdfcbank. */
@@ -90,7 +90,7 @@ export default function Profile({ onSaved, go, dark, toggleTheme, logout }: Prop
               <span className={upiInvalid ? "error" : "hint"}>{me.isDemo ? "Demo accounts keep a fake @fairsplit UPI ID, so no real money can be sent to them." : upiInvalid ? "Enter a UPI ID in the form name@bank." : "Group members see this so they can pay you with any UPI app."}</span>
             </label>
             <ErrorText text={err} />
-            <div><button data-sound="click" className="btn primary" disabled={busy === "profile" || upiInvalid}>{busy === "profile" ? "Saving…" : "Save changes"}</button></div>
+            <div><button data-sound="click" className="btn primary" disabled={busy === "profile" || upiInvalid} aria-busy={busy === "profile"}>{busy === "profile" && <Spinner />}{busy === "profile" ? "Saving…" : "Save changes"}</button></div>
           </form>
         </section>
 
@@ -109,7 +109,7 @@ export default function Profile({ onSaved, go, dark, toggleTheme, logout }: Prop
               {pwMismatch && <span className="error">The passwords don't match.</span>}
             </label>
             <ErrorText text={pwErr} />
-            <div><button data-sound="click" className="btn" disabled={busy === "password" || pwMismatch || pw.newPassword.length < 8 || !pw.currentPassword}>{busy === "password" ? "Changing…" : "Change password"}</button></div>
+            <div><button data-sound="click" className="btn" disabled={busy === "password" || pwMismatch || pw.newPassword.length < 8 || !pw.currentPassword} aria-busy={busy === "password"}>{busy === "password" && <Spinner />}{busy === "password" ? "Changing…" : "Change password"}</button></div>
           </form>
         </section>}
       </div>
