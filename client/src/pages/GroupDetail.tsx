@@ -6,9 +6,9 @@ import HandoffCard from "../Handoff";
 import UpiPay, { isDemoUpi } from "../UpiPay";
 import { GroupSettings, MemberExit } from "../GroupManage";
 import RecurringBills from "../RecurringBills";
-import { FairnessMeter, groupWindow, shareSlices } from "../Fairness";
+import { FairnessMeter, Shares, shareSlices } from "../Fairness";
 import {
-  Avatar, AvatarRow, BalancePill, Empty, ErrorText, Loading, MonthLabel, Modal, RingWithLegend, Segmented, SkeletonCards, Stamp, TabPanel, Tabs, User,
+  Avatar, AvatarRow, BalancePill, Skeleton, Empty, ErrorText, Loading, MonthLabel, Modal, RingWithLegend, Segmented, SkeletonCards, Stamp, TabPanel, Tabs, User,
   byMonth, memberColors, money, orderMembers, shortDate,
 } from "../ui";
 import { useToast } from "../toast";
@@ -29,6 +29,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
   const [g, setG] = useState<any>();
   const [s, setS] = useState<{ balances: Record<string, number>; transfers: Transfer[]; pending: Payment[] }>();
   const [history, setHistory] = useState<Payment[]>();
+  const [shares, setShares] = useState<Shares>();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [copied, setCopied] = useState(false);
@@ -40,6 +41,8 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
   const loadMoney = () => Promise.all([
     api(`/groups/${id}/settlements`).then(setS),
     api(`/groups/${id}/settlements/history`).then(setHistory),
+    // Split ring + fairness: every expense in the last 3 UTC months, not just the loaded page.
+    api(`/groups/${id}/shares?months=3`).then(setShares),
   ]).catch(e => setErr(e.message));
   const [more, setMore] = useState(false);
   const [manage, setManage] = useState<"settings" | { userId: string; name: string }>();
@@ -76,10 +79,6 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
   const myBalance = me ? balances[me.id] ?? 0 : 0;
   const owner = g.ownerId === me?.id;
 
-  // Split ring and fairness use the last 3 months of the expenses already loaded on this page.
-  const win = groupWindow(g.expenses);
-  const oldest = g.expenses[g.expenses.length - 1];
-  const truncated = g.expenses.length < g._count.expenses && !!oldest && new Date(oldest.date) >= win.since;
   const myActions = transfers.filter(t => t.from === me?.id).length + pending.filter(p => p.receiverId === me?.id).length;
 
   async function act(key: string, path: string, done: string, method = "POST") {
@@ -121,12 +120,12 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
           </div>
         </div>
         <div className="hero-side">
-          {win.total > 0
-            ? <RingWithLegend size={124} label={truncated ? `Share of spending in the latest ${win.count} expenses` : `Share of spending since ${shortDate(win.since)}`} slices={shareSlices(win, colorOf, me?.id)}
-                center={<span className="stack-8" style={{ gap: 0 }}><b className="num" style={{ fontFamily: "var(--font-display)", fontSize: 15 }}>{money(win.total).replace(/\.00$/, "")}</b><small className="muted">{truncated ? `latest ${win.count}` : "3 months"}</small></span>} />
+          {!shares ? <Skeleton w={124} h={124} r={999} /> : shares.totalCents > 0
+            ? <RingWithLegend size={124} label={`Share of spending since ${shortDate(shares.from)}`} slices={shareSlices(shares, colorOf, me?.id)}
+                center={<span className="stack-8" style={{ gap: 0 }}><b className="num" style={{ fontFamily: "var(--font-display)", fontSize: 15 }}>{money(shares.totalCents).replace(/\.00$/, "")}</b><small className="muted">{shares.months} months</small></span>} />
             : <p className="muted small" style={{ maxWidth: 200 }}>The split ring fills in once the group logs some spending.</p>}
         </div>
-        <FairnessMeter w={win} truncated={truncated} meId={me?.id} />
+        {shares && <FairnessMeter s={shares} meId={me?.id} />}
       </section>
 
       <div ref={tabsRef}>

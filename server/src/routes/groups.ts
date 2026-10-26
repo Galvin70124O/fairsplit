@@ -43,6 +43,23 @@ groupsRouter.get("/:id/settlements/history",async(req,res)=>{
   if(!await member(req.params.id,req.auth!.userId))return res.status(404).json({error:"Group not found"});
   res.json(await prisma.settlement.findMany({where:{groupId:req.params.id},include:people,orderBy:{createdAt:"desc"}}));
 });
+// Read-only: per member, what they paid and what their split came to over the last N UTC calendar months
+// (the current month plus the N-1 before it), across ALL of the group's expenses. Used by the split ring and fairness meter.
+groupsRouter.get("/:id/shares",async(req,res)=>{
+  const {months}=z.object({months:z.coerce.number().int().min(1).max(12).default(3)}).parse(req.query);
+  if(!await member(req.params.id,req.auth!.userId))return res.status(403).json({error:"You're not a member of this group"});
+  const now=new Date(),from=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-(months-1),1));
+  const inWindow={groupId:req.params.id,date:{gte:from}};
+  const [members,paid,shares,total]=await Promise.all([
+    prisma.groupMember.findMany({where:{groupId:req.params.id},include:{user:{select:{id:true,name:true}}}}),
+    prisma.expense.groupBy({by:["payerId"],where:inWindow,_sum:{amountCents:true}}),
+    prisma.expenseParticipant.groupBy({by:["userId"],where:{expense:inWindow},_sum:{shareCents:true}}),
+    prisma.expense.aggregate({where:inWindow,_sum:{amountCents:true},_count:true}),
+  ]);
+  const paidBy=new Map(paid.map(p=>[p.payerId,p._sum.amountCents??0])),shareOf=new Map(shares.map(s=>[s.userId,s._sum.shareCents??0]));
+  res.json({months,from:from.toISOString(),expenseCount:total._count,totalCents:total._sum.amountCents??0,
+    members:members.map(m=>({userId:m.userId,name:m.user.name,paidCents:paidBy.get(m.userId)??0,shareCents:shareOf.get(m.userId)??0}))});
+});
 const settlementInput=z.object({receiverId:z.string(),amount:z.coerce.number().positive(),method:z.enum(["UPI","CASH"]),reference:z.string().trim().max(64).optional()});
 // The signed-in user records a payment they made to another member; it stays PENDING until the receiver confirms.
 groupsRouter.post("/:id/settlements",async(req,res)=>{

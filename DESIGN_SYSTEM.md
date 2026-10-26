@@ -102,7 +102,7 @@ Self-hosted with `@fontsource-variable/bricolage-grotesque` and `@fontsource-var
 
 ### Split ring (`SplitRing`, `RingWithLegend` in `ui.tsx`)
 The logo's split circle grown into a donut: one segment per member, 2-3px surface gaps between segments, track in `--fill`. Used on:
-- the group header: each member's share of the group's spending over the last 3 months (from the expenses already loaded on the page; the centre says "latest N" when older ones aren't loaded yet);
+- the group header: each member's share of the group's spending over the last 3 UTC months (current month plus the two before), from every expense via `GET /api/groups/:id/shares?months=3`;
 - receipt cards ("View split"): how that expense was split;
 - group cards: a small membership ring (equal segments in member colours);
 - Budgets: spending by category.
@@ -117,7 +117,7 @@ Title row: category icon tile, description, payer avatar + "Rahul paid · 17 Oct
 Rubber-stamp status: uppercase, letter-spaced, double-ruled border, tilted −3°. PENDING saffron ink, CONFIRMED green, REJECTED clay.
 
 ### Fairness meter (`Fairness.tsx`)
-A slim gradient track (clay tint → saffron tint → green tint) with a teal knob, on the group header. Evenness = 1 − (money fronted beyond people's own shares ÷ total spent) over the last 3 months. A verdict ("Very even", "Fairly even", "A bit lopsided", "Lopsided"), who has fronted the most, and a caption saying which expenses it's based on. Display only; it never feeds balances.
+A slim gradient track (clay tint → saffron tint → green tint) with a teal knob, on the group header. Evenness = 1 − (money fronted beyond people's own shares ÷ total spent) over the same window (from `/shares`). A verdict ("Very even", "Fairly even", "A bit lopsided", "Lopsided"), who has fronted the most, and a caption with the expense count and start date. Display only; it never feeds balances.
 
 ---
 

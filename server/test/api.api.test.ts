@@ -139,6 +139,50 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("group shares (split ring and fairness meter)", () => {
+    let g: any;
+    // A date N UTC months before today, mid-month so it can't straddle a month boundary.
+    const monthsAgo = (n: number) => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 15)).toISOString().slice(0, 10); };
+    beforeAll(async () => {
+      g = await groupWith(users.Owner, [users.Member, users.Other]);
+      const all = [users.Owner, users.Member, users.Other];
+      for (const [payer, people, amount, extra] of [
+        [users.Owner, all, "300", {}],                                     // 100 each
+        [users.Member, [users.Owner, users.Member], "90.50", {}],          // 45.25 each
+        [users.Other, all, "600", { date: monthsAgo(5) }],                 // outside 3 months, inside 6
+      ] as const) expect((await as(payer).post("/api/expenses", equalExpense(g.id, payer, [...people], amount, extra))).status).toBe(201);
+    });
+    const byUser = (body: any) => Object.fromEntries(body.members.map((m: any) => [m.userId, m]));
+
+    it("is for members only and validates months", async () => {
+      expect((await as(users.Outsider).get(`/api/groups/${g.id}/shares`)).status).toBe(403);
+      expect((await request(app).get(`/api/groups/${g.id}/shares`)).status).toBe(401);
+      for (const m of ["0", "13", "1.5", "abc"]) expect((await as(users.Owner).get(`/api/groups/${g.id}/shares?months=${m}`)).status).toBe(400);
+    });
+
+    it("totals paid and share per member over every expense in the window", async () => {
+      const r = await as(users.Member).get(`/api/groups/${g.id}/shares`);
+      expect(r.status).toBe(200);
+      expect(r.body.months).toBe(3);
+      expect(r.body.expenseCount).toBe(2);
+      expect(r.body.totalCents).toBe(39050);
+      const u = byUser(r.body);
+      expect([u[users.Owner.id].paidCents, u[users.Member.id].paidCents, u[users.Other.id].paidCents]).toEqual([30000, 9050, 0]);
+      expect([u[users.Owner.id].shareCents, u[users.Member.id].shareCents, u[users.Other.id].shareCents]).toEqual([14525, 14525, 10000]);
+      const sum = (k: string) => r.body.members.reduce((a: number, m: any) => a + m[k], 0);
+      expect(sum("paidCents")).toBe(r.body.totalCents);
+      expect(sum("shareCents")).toBe(r.body.totalCents);
+    });
+
+    it("widens the window with months", async () => {
+      const r = await as(users.Owner).get(`/api/groups/${g.id}/shares?months=6`);
+      expect(r.body.expenseCount).toBe(3);
+      expect(r.body.totalCents).toBe(99050);
+      expect(byUser(r.body)[users.Other.id]).toMatchObject({ paidCents: 60000, shareCents: 30000 });
+      expect(r.body.members.reduce((a: number, m: any) => a + m.shareCents, 0)).toBe(99050);
+    });
+  });
+
   describe("group management", () => {
     it("issues random, unambiguous invite codes and can regenerate them", async () => {
       const g = await groupWith(users.Owner, []);
