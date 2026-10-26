@@ -63,8 +63,8 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
           </div>
         </div>
         <div className="quick-actions">
-          <button className="btn primary" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
-          <button className="btn" onClick={() => (settleTarget ? openGroup(settleTarget.id) : go("groups"))}><ArrowLeftRight size={16} /> Settle up</button>
+          <button data-sound="click" className="btn primary" onClick={() => go("add")}><Plus size={18} /> Add expense</button>
+          <button data-sound="click" className="btn" onClick={() => (settleTarget ? openGroup(settleTarget.id) : go("groups"))}><ArrowLeftRight size={16} /> Settle up</button>
         </div>
       </section>
 
@@ -113,7 +113,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
                     meId={me?.id} showGroup onEdit={onEdit} onDeleted={load} />
                 ))}
               </div>
-            ) : <div className="panel"><Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first one and FairSplit will do the maths." action={<button className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} /></div>}
+            ) : <div className="panel"><Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first one and FairSplit will do the maths." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} /></div>}
           </section>
         </div>
 

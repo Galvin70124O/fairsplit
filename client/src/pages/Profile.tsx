@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
-import { Bell, ChevronRight, LogOut, Moon, PiggyBank, ShieldCheck, Sun } from "lucide-react";
+import { Bell, ChevronRight, LogOut, Moon, PiggyBank, ShieldCheck, Sun, Volume2 } from "lucide-react";
+import { play, setSoundsEnabled, soundsEnabled } from "../feedback";
 import { Avatar, ErrorText, Loading, PageHead } from "../ui";
 import { useToast } from "../toast";
 
@@ -16,6 +17,7 @@ export default function Profile({ onSaved, go, dark, toggleTheme, logout }: Prop
   const [err, setErr] = useState("");
   const [pwErr, setPwErr] = useState("");
   const [busy, setBusy] = useState("");
+  const [sounds, setSounds] = useState(soundsEnabled);
   const toast = useToast();
 
   useEffect(() => {
@@ -50,6 +52,19 @@ export default function Profile({ onSaved, go, dark, toggleTheme, logout }: Prop
           <div style={{ minWidth: 0 }}><b>{me.name}</b><small>{me.email}</small></div>
         </div>
 
+        <section className="section">
+          <div className="panel">
+            <ul className="rows">
+              <li>
+                <Volume2 size={18} aria-hidden="true" />
+                <label className="grow switch-row" htmlFor="sounds"><b>Sounds</b><small>A soft click on buttons, a clink when a payment is confirmed.</small></label>
+                <input id="sounds" type="checkbox" role="switch" className="switch" checked={sounds}
+                  onChange={e => { setSounds(e.target.checked); setSoundsEnabled(e.target.checked); if (e.target.checked) play("click"); }} />
+              </li>
+            </ul>
+          </div>
+        </section>
+
         {/* On phones the tab bar has no Budgets or menu, so this page doubles as the "more" list. */}
         <section className="section phone-only">
           <div className="panel">
@@ -75,7 +90,7 @@ export default function Profile({ onSaved, go, dark, toggleTheme, logout }: Prop
               <span className={upiInvalid ? "error" : "hint"}>{me.isDemo ? "Demo accounts keep a fake @fairsplit UPI ID, so no real money can be sent to them." : upiInvalid ? "Enter a UPI ID in the form name@bank." : "Group members see this so they can pay you with any UPI app."}</span>
             </label>
             <ErrorText text={err} />
-            <div><button className="btn primary" disabled={busy === "profile" || upiInvalid}>{busy === "profile" ? "Saving…" : "Save changes"}</button></div>
+            <div><button data-sound="click" className="btn primary" disabled={busy === "profile" || upiInvalid}>{busy === "profile" ? "Saving…" : "Save changes"}</button></div>
           </form>
         </section>
 
@@ -94,7 +109,7 @@ export default function Profile({ onSaved, go, dark, toggleTheme, logout }: Prop
               {pwMismatch && <span className="error">The passwords don't match.</span>}
             </label>
             <ErrorText text={pwErr} />
-            <div><button className="btn" disabled={busy === "password" || pwMismatch || pw.newPassword.length < 8 || !pw.currentPassword}>{busy === "password" ? "Changing…" : "Change password"}</button></div>
+            <div><button data-sound="click" className="btn" disabled={busy === "password" || pwMismatch || pw.newPassword.length < 8 || !pw.currentPassword}>{busy === "password" ? "Changing…" : "Change password"}</button></div>
           </form>
         </section>}
       </div>

@@ -12,6 +12,7 @@ import {
   byMonth, memberColors, money, orderMembers, shortDate,
 } from "../ui";
 import { useToast } from "../toast";
+import { play } from "../feedback";
 
 const PAGE = 15;
 
@@ -38,12 +39,13 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
   const tabsRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
 
+  // Resolves with the fresh settlements so callers can react to the group becoming settled.
   const loadMoney = () => Promise.all([
-    api(`/groups/${id}/settlements`).then(setS),
+    api(`/groups/${id}/settlements`).then(x => { setS(x); return x; }),
     api(`/groups/${id}/settlements/history`).then(setHistory),
     // Split ring + fairness: every expense in the last 3 UTC months, not just the loaded page.
     api(`/groups/${id}/shares?months=3`).then(setShares),
-  ]).catch(e => setErr(e.message));
+  ]).then(([x]) => x as { transfers: Transfer[]; pending: Payment[] }).catch(e => { setErr(e.message); return undefined; });
   const [more, setMore] = useState(false);
   const [manage, setManage] = useState<"settings" | { userId: string; name: string }>();
   // Expenses are paged (newest first); balances and suggested payments come from /settlements over ALL expenses.
@@ -81,9 +83,16 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
 
   const myActions = transfers.filter(t => t.from === me?.id).length + pending.filter(p => p.receiverId === me?.id).length;
 
-  async function act(key: string, path: string, done: string, method = "POST") {
+  async function act(key: string, path: string, done: string, method = "POST", confirmed = false) {
     setBusy(key);
-    try { await api(path, { method }); toast(done); await loadMoney(); }
+    try {
+      await api(path, { method });
+      toast(done);
+      if (confirmed) play("clink");
+      const next = await loadMoney();
+      // A confirmed payment that squares the whole group gets the settled chime after the clink.
+      if (confirmed && next && !next.transfers.length && !next.pending.length) setTimeout(() => play("chime"), 160);
+    }
     catch (e: any) { toast(e.message, "error"); }
     finally { setBusy(""); }
   }
@@ -112,11 +121,11 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
           </div>
           <div className="group-actions">
             {s ? <BalancePill cents={myBalance} lg /> : null}
-            <button className="btn primary sm" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
-            <button className="btn sm" onClick={openSettle}><ArrowLeftRight size={15} /> Settle up</button>
+            <button data-sound="click" className="btn primary sm" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
+            <button data-sound="click" className="btn sm" onClick={openSettle}><ArrowLeftRight size={15} /> Settle up</button>
             {owner
-              ? <button className="btn ghost sm" onClick={() => setManage("settings")}><Settings size={15} /> Group settings</button>
-              : <button className="btn ghost sm" onClick={() => me && setManage({ userId: me.id, name: me.name })}>Leave group</button>}
+              ? <button data-sound="click" className="btn ghost sm" onClick={() => setManage("settings")}><Settings size={15} /> Group settings</button>
+              : <button data-sound="click" className="btn ghost sm" onClick={() => me && setManage({ userId: me.id, name: me.name })}>Leave group</button>}
           </div>
         </div>
         <div className="hero-side">
@@ -152,11 +161,11 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
               ))}
             </div>
           ) : <div className="panel"><Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first bill and everyone's share is worked out for you."
-            action={<button className="btn primary sm" onClick={() => go("add")}>Add the first one</button>} /></div>}
+            action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add the first one</button>} /></div>}
           {g.expenses.length < g._count.expenses && (
             <div className="more-row">
               <span className="muted">Showing {g.expenses.length} of {g._count.expenses}</span>
-              <button className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show older"}</button>
+              <button data-sound="click" className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show older"}</button>
             </div>
           )}
         </TabPanel>
@@ -199,7 +208,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                         : toMe ? `${nameOf(t.from)} will mark it paid, then you confirm.` : "Between the two of them."}>
                       {fromMe && <>
                         {receiver?.upiId && <UpiPay receiver={{ name: receiver.name, upiId: receiver.upiId }} amountCents={t.amountCents} groupName={g.name} onPaid={() => setPaying(t)} />}
-                        <button className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>
+                        <button data-sound="click" className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>
                       </>}
                     </HandoffCard>
                   );
@@ -218,10 +227,10 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                     <HandoffCard key={p.id} from={side(p.payerId)} to={side(p.receiverId)} amountCents={p.amountCents} status="PENDING"
                       meta={`${methodText(p)} · ${shortDate(p.createdAt)}`}>
                       {toMe && <>
-                        <button className="btn sm primary" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`)}>Confirm</button>
-                        <button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)}>Reject</button>
+                        <button data-sound="click" className="btn sm primary" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/confirm`, `Confirmed ${money(p.amountCents)} from ${p.payer.name}`, "POST", true)}>Confirm</button>
+                        <button data-sound="click" className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}/reject`, `Rejected ${money(p.amountCents)} from ${p.payer.name}`)}>Reject</button>
                       </>}
-                      {fromMe && <button className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>Cancel payment</button>}
+                      {fromMe && <button data-sound="click" className="btn sm" disabled={!!busy} onClick={() => act(p.id, `/settlements/${p.id}`, "Payment cancelled", "DELETE")}>Cancel payment</button>}
                     </HandoffCard>
                   );
                 })}
@@ -295,8 +304,8 @@ function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
   return (
     <Modal open title={`Record a payment to ${receiverName}`} onClose={onClose}
       footer={<>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="pay-form" className="btn primary" disabled={!valid || saving}>{saving ? "Saving…" : "Mark as paid"}</button>
+        <button type="button" data-sound="click" className="btn" onClick={onClose}>Cancel</button>
+        <button type="submit" form="pay-form" data-sound="click" className="btn primary" disabled={!valid || saving}>{saving ? "Saving…" : "Mark as paid"}</button>
       </>}>
       <form id="pay-form" className="modal-form" onSubmit={submit}>
         <label className="field">Amount (₹)

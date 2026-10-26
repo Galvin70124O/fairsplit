@@ -21,8 +21,8 @@ export default function Groups({ me, openGroup }: { me?: User; openGroup: (id: s
   return (
     <>
       <PageHead title="Groups" sub="Rooms, trips and project teams you share costs with.">
-        <button className="btn" onClick={() => setDialog("join")}>Join group</button>
-        <button className="btn primary" onClick={() => setDialog("create")}>New group</button>
+        <button data-sound="click" className="btn" onClick={() => setDialog("join")}>Join group</button>
+        <button data-sound="click" className="btn primary" onClick={() => setDialog("create")}>New group</button>
       </PageHead>
       <ErrorText text={err} />
       {!g ? (
@@ -54,7 +54,7 @@ export default function Groups({ me, openGroup }: { me?: User; openGroup: (id: s
         </div>
       ) : (
         <div className="panel"><Empty icon={Users} title="No groups yet" text="Start one for your room, a trip or a project team, then share the invite code."
-          action={<button className="btn primary sm" onClick={() => setDialog("create")}>Create a group</button>} /></div>
+          action={<button data-sound="click" className="btn primary sm" onClick={() => setDialog("create")}>Create a group</button>} /></div>
       )}
 
       {dialog && <GroupDialog kind={dialog} onClose={() => setDialog(undefined)}
@@ -84,8 +84,8 @@ function GroupDialog({ kind, onClose, onDone }: { kind: "create" | "join"; onClo
   return (
     <Modal open title={create ? "New group" : "Join a group"} onClose={onClose}
       footer={<>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="group-form" className="btn primary" disabled={busy || value.trim().length < (create ? 2 : 4)}>{create ? "Create group" : "Join group"}</button>
+        <button type="button" data-sound="click" className="btn" onClick={onClose}>Cancel</button>
+        <button type="submit" form="group-form" data-sound="click" className="btn primary" disabled={busy || value.trim().length < (create ? 2 : 4)}>{create ? "Create group" : "Join group"}</button>
       </>}>
       <form id="group-form" className="modal-form" onSubmit={submit}>
         <label className="field">{create ? "Group name" : "Invite code"}

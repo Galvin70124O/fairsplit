@@ -288,13 +288,13 @@ export const TabPanel = ({ id, tab, children }: { id: string; tab: string; child
 );
 
 /** Pill-shaped radio group (Equal / % / Shares / Exact, UPI / Cash) with arrow-key navigation. */
-export function Segmented<T extends string>({ options, value, onChange, label, wide }: {
-  options: { value: T; label: ReactNode; aria?: string }[]; value: T; onChange: (v: T) => void; label: string; wide?: boolean;
+export function Segmented<T extends string>({ options, value, onChange, label, wide, sound }: {
+  options: { value: T; label: ReactNode; aria?: string }[]; value: T; onChange: (v: T) => void; label: string; wide?: boolean; sound?: boolean;
 }) {
   return (
     <div className={`segmented${wide ? " wide" : ""}`} role="radiogroup" aria-label={label} onKeyDown={e => roving(e, options.map(o => o.value), value, onChange)}>
       {options.map(o => (
-        <button type="button" key={o.value} role="radio" data-value={o.value} aria-checked={value === o.value} aria-label={o.aria}
+        <button type="button" key={o.value} role="radio" data-value={o.value} data-sound={sound ? "click" : undefined} aria-checked={value === o.value} aria-label={o.aria}
           tabIndex={value === o.value ? 0 : -1} className={value === o.value ? "on" : ""} onClick={() => onChange(o.value)}>{o.label}</button>
       ))}
     </div>

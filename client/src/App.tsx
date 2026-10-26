@@ -125,7 +125,7 @@ export default function App() {
             ))}
           </nav>
           <div className="header-actions">
-            <button className="btn primary sm add-btn" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
+            <button data-sound="click" className="btn primary sm add-btn" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
             <button className={`icon-btn${shown === "notifications" ? " on" : ""}`} onClick={() => go("notifications")} aria-label="Notifications" aria-current={shown === "notifications" ? "page" : undefined}><Bell size={19} /></button>
             <UserMenu me={me} dark={dark} toggleTheme={() => setDark(!dark)} logout={logout} openProfile={() => go("profile")} openAdmin={() => go("admin")} openBudgets={() => go("budgets")} />
           </div>
@@ -139,9 +139,9 @@ export default function App() {
 
       <nav className="tabbar" aria-label="Main">
         {TABS.map(({ id, icon: Icon, label }) => id === "add" ? (
-          <button key={id} className="tab-add" aria-label={label} onClick={() => go("add")}><span className="plus"><Icon size={26} strokeWidth={2.25} /></span></button>
+          <button key={id} className="tab-add" data-sound="click" aria-label={label} onClick={() => go("add")}><span className="plus"><Icon size={26} strokeWidth={2.25} /></span></button>
         ) : (
-          <button key={id} className={active === id ? "active" : ""} aria-current={active === id ? "page" : undefined} onClick={() => go(id)}>
+          <button key={id} data-sound="click" className={active === id ? "active" : ""} aria-current={active === id ? "page" : undefined} onClick={() => go(id)}>
             <Icon size={22} strokeWidth={active === id ? 2.25 : 1.75} /><span>{label}</span>
           </button>
         ))}

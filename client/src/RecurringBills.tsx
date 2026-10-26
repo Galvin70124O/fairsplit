@@ -50,7 +50,7 @@ export default function RecurringBills({ groupId, meId, ownerId, onChanged }: { 
                 {t.active ? (t.myShareCents ? <span className="pill">Your share {money(t.myShareCents)}</span> : <span className="pill">Not in split</span>) : <span className="badge warn">Paused</span>}
                 {canEdit(t) && (
                   <span className="row-actions">
-                    <button className="btn sm" disabled={busy === t.id} onClick={() => toggle(t)}>{t.active ? "Pause" : "Resume"}</button>
+                    <button data-sound="click" className="btn sm" disabled={busy === t.id} onClick={() => toggle(t)}>{t.active ? "Pause" : "Resume"}</button>
                     <button className="btn sm ghost danger-link" onClick={() => setDeleting(t)}>Delete</button>
                   </span>
                 )}
@@ -62,7 +62,7 @@ export default function RecurringBills({ groupId, meId, ownerId, onChanged }: { 
       <ErrorText text={err} />
       <Modal open={!!deleting} title="Stop this recurring bill?" onClose={() => setDeleting(undefined)}
         footer={<>
-          <button className="btn" onClick={() => setDeleting(undefined)} data-autofocus>Cancel</button>
+          <button data-sound="click" className="btn" onClick={() => setDeleting(undefined)} data-autofocus>Cancel</button>
           <button className="btn danger" onClick={remove} disabled={busy === deleting?.id}>Stop repeating</button>
         </>}>
         <p>{deleting?.description} won't be added again. Bills it already created stay in the group's expenses.</p>

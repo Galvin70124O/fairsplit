@@ -23,13 +23,13 @@ export function GroupSettings({ group, onClose, onChanged, onDeleted }: { group:
   const remove = (e: FormEvent) => { e.preventDefault(); run("delete", async () => { await api(`/groups/${group.id}`, { method: "DELETE", body: JSON.stringify({ confirmName: confirm }) }); toast(`Deleted ${group.name}`); onDeleted(); }); };
 
   return (
-    <Modal open title="Group settings" onClose={onClose} footer={<button className="btn" onClick={onClose}>Done</button>}>
+    <Modal open title="Group settings" onClose={onClose} footer={<button data-sound="click" className="btn" onClick={onClose}>Done</button>}>
       <form className="modal-form" onSubmit={rename}>
         <label className="field">Group name
           <input value={name} required minLength={2} maxLength={100} onChange={e => setName(e.target.value)} />
         </label>
         <ErrorText text={err.name} />
-        <div><button className="btn sm" disabled={busy === "name" || name.trim() === group.name || name.trim().length < 2}>Save name</button></div>
+        <div><button data-sound="click" className="btn sm" disabled={busy === "name" || name.trim() === group.name || name.trim().length < 2}>Save name</button></div>
       </form>
       <div className="settings-block">
         <h3>Invite code</h3>
@@ -68,7 +68,7 @@ export function MemberExit({ groupId, member, self, onClose, onDone }: {
   return (
     <Modal open title={self ? "Leave this group?" : `Remove ${member.name}?`} onClose={onClose}
       footer={<>
-        <button className="btn" onClick={onClose} data-autofocus>Cancel</button>
+        <button data-sound="click" className="btn" onClick={onClose} data-autofocus>Cancel</button>
         <button className="btn danger" onClick={go} disabled={busy || !!err}>{self ? "Leave group" : "Remove"}</button>
       </>}>
       <p>{self ? "You'll stop seeing this group. Past expenses stay in the group's history." : `${member.name} will lose access to the group. Their past expenses stay in its history.`}</p>

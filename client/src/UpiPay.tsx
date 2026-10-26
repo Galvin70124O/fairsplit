@@ -25,13 +25,13 @@ export default function UpiPay({ receiver, amountCents, groupName, onPaid }: Pro
     <>
       {onPhone()
         // Let the browser follow the upi:// link, then ask on return.
-        ? <a className="btn sm primary" aria-label={`Pay ${money(amountCents)} to ${receiver.name} via UPI`} href={link} onClick={() => setTimeout(() => setMode("confirm"), 400)}>{label}</a>
-        : <button className="btn sm primary" aria-label={`Pay ${money(amountCents)} to ${receiver.name} via UPI`} onClick={() => setMode("qr")}>{label}</button>}
+        ? <a data-sound="click" className="btn sm primary" aria-label={`Pay ${money(amountCents)} to ${receiver.name} via UPI`} href={link} onClick={() => setTimeout(() => setMode("confirm"), 400)}>{label}</a>
+        : <button data-sound="click" className="btn sm primary" aria-label={`Pay ${money(amountCents)} to ${receiver.name} via UPI`} onClick={() => setMode("qr")}>{label}</button>}
       {mode === "qr" && <QrModal receiver={receiver} amountCents={amountCents} link={link} onClose={() => setMode(undefined)} onPaid={() => setMode("confirm")} />}
       <Modal open={mode === "confirm"} title="Did you complete the payment?" onClose={() => setMode(undefined)}
         footer={<>
-          <button className="btn" onClick={() => setMode(undefined)}>Not yet</button>
-          <button className="btn primary" data-autofocus onClick={() => { setMode(undefined); onPaid(); }}>Yes, mark as paid</button>
+          <button data-sound="click" className="btn" onClick={() => setMode(undefined)}>Not yet</button>
+          <button data-sound="click" className="btn primary" data-autofocus onClick={() => { setMode(undefined); onPaid(); }}>Yes, mark as paid</button>
         </>}>
         <p>If {money(amountCents)} reached {receiver.name}, record it so they can confirm it and the balances update.</p>
       </Modal>
@@ -52,8 +52,8 @@ function QrModal({ receiver, amountCents, link, onClose, onPaid }: { receiver: P
   return (
     <Modal open title={`Pay ${receiver.name} ${money(amountCents)}`} onClose={onClose}
       footer={<>
-        <button className="btn" onClick={onClose}>Close</button>
-        <button className="btn primary" onClick={onPaid}>I've paid</button>
+        <button data-sound="click" className="btn" onClick={onClose}>Close</button>
+        <button data-sound="click" className="btn primary" onClick={onPaid}>I've paid</button>
       </>}>
       {isDemoUpi(receiver.upiId) && <p className="demo-note">Demo account: don't send real money. This UPI ID isn't connected to a bank.</p>}
       <div className="upi-qr">

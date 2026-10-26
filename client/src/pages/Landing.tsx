@@ -44,8 +44,8 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
         <a className="logo" href="/" onClick={to("/")}><LogoMark size={28} />FairSplit</a>
         <nav aria-label="Sections"><a href="#features">Features</a><a href="#how">How it works</a></nav>
         <div className="lp-actions">
-          <a href="/signin" className="btn ghost" onClick={to("/signin")}>Sign in</a>
-          <a href="/register" className="btn primary" onClick={to("/register")}>Get started</a>
+          <a href="/signin" data-sound="click" className="btn ghost" onClick={to("/signin")}>Sign in</a>
+          <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Get started</a>
         </div>
       </header>
 
@@ -55,8 +55,8 @@ export default function Landing({ navigate }: { navigate: (p: PublicPath) => voi
             <h1>Fair shares for <em>shared rooms.</em></h1>
             <p>Rent, mess fees, the 2 a.m. Maggi run. FairSplit keeps track of who paid for what in your room, trip or project team, splits every bill to the paisa, and tells you the fewest payments to square up.</p>
             <div className="lp-cta">
-              <a href="/register" className="btn primary" onClick={to("/register")}>Start splitting, it's free</a>
-              <a href="/signin" className="btn" onClick={to("/signin")}>Sign in</a>
+              <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Start splitting, it's free</a>
+              <a href="/signin" data-sound="click" className="btn" onClick={to("/signin")}>Sign in</a>
             </div>
           </div>
           <div className="lp-stage" aria-hidden="true" {...{ inert: "" }}>

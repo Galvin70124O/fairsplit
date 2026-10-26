@@ -44,7 +44,7 @@ export default function Auth({ mode, navigate, done }: { mode: "signin" | "regis
             {reg && <span className="hint">At least 8 characters.</span>}
           </label>
           <ErrorText text={err} />
-          <button className="btn primary block" disabled={busy}>{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
+          <button data-sound="click" className="btn primary block" disabled={busy}>{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
         </form>
         <p className="auth-alt">
           {reg ? "Already have an account? " : "New to FairSplit? "}

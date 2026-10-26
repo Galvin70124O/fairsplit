@@ -30,7 +30,7 @@ export default function Budgets() {
     <>
       <PageHead title="Budgets" sub={`Monthly limits for ${label}. We'll nudge you at 80%.`}>
         <input type="month" aria-label="Month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} style={{ width: 160 }} />
-        <button className="btn primary" onClick={() => setEditing({ categoryId: cats[0]?.id ?? "", limit: "" })} disabled={!cats.length}>Set budget</button>
+        <button data-sound="click" className="btn primary" onClick={() => setEditing({ categoryId: cats[0]?.id ?? "", limit: "" })} disabled={!cats.length}>Set budget</button>
       </PageHead>
       <ErrorText text={err} />
       {!b ? <SkeletonCards count={3} /> : b.length ? (
@@ -79,7 +79,7 @@ export default function Budgets() {
         </div>
       ) : (
         <div className="panel"><Empty icon={PiggyBank} title={`No budgets for ${label}`} text="Set a limit or two so month-end isn't a surprise."
-          action={<button className="btn primary sm" onClick={() => setEditing({ categoryId: cats[0]?.id ?? "", limit: "" })}>Set a budget</button>} /></div>
+          action={<button data-sound="click" className="btn primary sm" onClick={() => setEditing({ categoryId: cats[0]?.id ?? "", limit: "" })}>Set a budget</button>} /></div>
       )}
 
       {editing && (
@@ -108,8 +108,8 @@ function BudgetDialog({ initial, month, cats, onClose, onSaved }: {
   return (
     <Modal open title="Set a monthly budget" onClose={onClose}
       footer={<>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="budget-form" className="btn primary" disabled={busy || !(Number(f.limit) > 0)}>Save budget</button>
+        <button type="button" data-sound="click" className="btn" onClick={onClose}>Cancel</button>
+        <button type="submit" form="budget-form" data-sound="click" className="btn primary" disabled={busy || !(Number(f.limit) > 0)}>Save budget</button>
       </>}>
       <form id="budget-form" className="modal-form" onSubmit={save}>
         <label className="field">Category

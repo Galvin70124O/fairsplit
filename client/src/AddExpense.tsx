@@ -226,7 +226,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         <div className="form-split full">
           <div className="split-head">
             <h3>Split between</h3>
-            <Segmented label="Split type" options={MODES} value={f.splitMethod} onChange={setMode} />
+            <Segmented label="Split type" options={MODES} value={f.splitMethod} onChange={setMode} sound />
           </div>
           <p className="hint">{MODE_HINT[f.splitMethod]}</p>
           <div className="chips" role="group" aria-label="People in this split">
@@ -323,8 +323,8 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
       {!sheet && (
         <div className="actions">
           <ErrorText text={err} />
-          <button className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
-          <button type="button" className="btn block" onClick={cancel}>Cancel</button>
+          <button data-sound="click" className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+          <button type="button" data-sound="click" className="btn block" onClick={cancel}>Cancel</button>
         </div>
       )}
     </aside>
@@ -334,8 +334,8 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
     return (
       <Modal open wide title={title} onClose={cancel}
         footer={<>
-          <button type="button" className="btn" onClick={cancel}>Cancel</button>
-          <button type="submit" form="expense-form" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+          <button type="button" data-sound="click" className="btn" onClick={cancel}>Cancel</button>
+          <button type="submit" form="expense-form" data-sound="click" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
         </>}>
         <form id="expense-form" className="sheet-form" onSubmit={submit}>
           {fields}

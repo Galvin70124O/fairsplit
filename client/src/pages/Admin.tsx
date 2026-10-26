@@ -53,7 +53,7 @@ export default function Admin() {
   return (
     <>
       <PageHead title="Admin" sub="Real usage, and demo workspaces for showing FairSplit to people.">
-        <button className="btn primary" onClick={launch} disabled={launching}><ExternalLink size={16} /> {launching ? "Creating…" : "Launch demo workspace"}</button>
+        <button data-sound="click" className="btn primary" onClick={launch} disabled={launching}><ExternalLink size={16} /> {launching ? "Creating…" : "Launch demo workspace"}</button>
       </PageHead>
       <ErrorText text={err} />
       <section className="stat-row admin-stats" aria-label="Real usage (demo data excluded)">
@@ -85,7 +85,7 @@ export default function Admin() {
 
       <Modal open={!!removing} title="Delete this demo workspace?" onClose={() => setRemoving(undefined)}
         footer={<>
-          <button className="btn" onClick={() => setRemoving(undefined)} data-autofocus>Cancel</button>
+          <button data-sound="click" className="btn" onClick={() => setRemoving(undefined)} data-autofocus>Cancel</button>
           <button className="btn danger" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete workspace"}</button>
         </>}>
         <p>Its 7 demo users, groups, expenses and payments are removed now. Any tab still showing it will be signed out.</p>
