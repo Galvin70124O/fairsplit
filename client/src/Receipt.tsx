@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import ExpenseMenu from "./ExpenseMenu";
 import { Avatar, CategoryIcon, RingWithLegend, firstName, memberColor, money, shortDate } from "./ui";
 
@@ -14,13 +15,17 @@ const SHOWN = 4;
 /**
  * An expense as a small receipt: category icon, description and payer on top, a perforated tear line,
  * then who owes what. "View split" swaps the lines for the split ring of this expense.
+ * `collapsible` (group page): starts as one compact row with your share; tapping it (or Enter/Space)
+ * unfolds the tear line and split lines with a height animation.
  */
-export default function ReceiptCard({ expense: e, meId, ownerId, colorOf, showGroup, onEdit, onDeleted }: {
+export default function ReceiptCard({ expense: e, meId, ownerId, colorOf, showGroup, collapsible, onEdit, onDeleted }: {
   expense: ReceiptExpense; meId?: string; ownerId?: string; colorOf?: (userId: string) => string | undefined;
-  showGroup?: boolean; onEdit: (id: string) => void; onDeleted: () => void;
+  showGroup?: boolean; collapsible?: boolean; onEdit: (id: string) => void; onDeleted: () => void;
 }) {
   const [all, setAll] = useState(false);
   const [ring, setRing] = useState(false);
+  const [open, setOpen] = useState(!collapsible);
+  const bodyId = useId();
   const paidByMe = e.payer.id === meId;
   const named = e.participants.filter(p => p.user);
   // Lists that only carry my own participant row (Overview) show just "Your share".
@@ -32,22 +37,21 @@ export default function ReceiptCard({ expense: e, meId, ownerId, colorOf, showGr
   const nameOf = (p: ReceiptExpense["participants"][number]) => (p.userId === meId ? "You" : p.user?.name ?? "Someone");
   const index = (uid: string) => e.participants.findIndex(p => p.userId === uid);
 
-  return (
-    <article className="receipt" aria-label={`${e.description}, ${money(e.amountCents)}`}>
-      <div className="receipt-top">
-        <CategoryIcon name={e.category?.name} />
-        <div className="receipt-title">
-          <b>{e.description}</b>
-          <small>
-            <Avatar name={e.payer.name} size={16} color={full ? color(e.payer.id, index(e.payer.id)) : undefined} />
-            <span>{paidByMe ? "You paid" : `${firstName(e.payer.name)} paid`} · {shortDate(e.date)}{showGroup ? ` · ${e.group?.name ?? "Personal"}` : ""}</span>
-          </small>
-        </div>
-        <div className="receipt-amount">
-          <strong>{money(e.amountCents)}</strong>
-          <ExpenseMenu expense={e} meId={meId} ownerId={ownerId} onEdit={onEdit} onDeleted={onDeleted} />
-        </div>
-      </div>
+  const title = (
+    <>
+      <CategoryIcon name={e.category?.name} />
+      <span className="receipt-title">
+        <b>{e.description}</b>
+        <small>
+          <Avatar name={e.payer.name} size={16} color={colorOf?.(e.payer.id) ?? (full ? color(e.payer.id, index(e.payer.id)) : undefined)} />
+          <span>{paidByMe ? "You paid" : `${firstName(e.payer.name)} paid`} · {shortDate(e.date)}{showGroup ? ` · ${e.group?.name ?? "Personal"}` : ""}</span>
+        </small>
+      </span>
+    </>
+  );
+
+  const body = (
+    <>
       <div className="perf" aria-hidden="true" />
       {full && ring ? (
         <div className="receipt-detail">
@@ -85,6 +89,41 @@ export default function ReceiptCard({ expense: e, meId, ownerId, colorOf, showGr
           <button type="button" className="link small" aria-expanded={ring} onClick={() => setRing(!ring)}>{ring ? "Show lines" : "View split"}</button>
         </div>
       )}
+    </>
+  );
+
+  if (collapsible) {
+    return (
+      <article className={`receipt collapsible${open ? " open" : ""}`} aria-label={`${e.description}, ${money(e.amountCents)}`}>
+        <div className="receipt-top">
+          {/* The whole compact row is one button; the ⋯ menu sits beside it, not inside it. */}
+          <button type="button" className="receipt-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
+            {title}
+            <span className="receipt-sum">
+              <strong>{money(e.amountCents)}</strong>
+              <small>{mine ? <><span className="lbl-long">Your share</span><span className="lbl-short">Yours</span> <b className="num">{money(mine.shareCents)}</b></> : "Not in split"}</small>
+            </span>
+            <ChevronDown className="chev" size={16} aria-hidden="true" />
+          </button>
+          <ExpenseMenu expense={e} meId={meId} ownerId={ownerId} onEdit={onEdit} onDeleted={onDeleted} />
+        </div>
+        <div className="receipt-body" id={bodyId} {...(open ? {} : { inert: "" })}>
+          <div>{body}</div>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article className="receipt" aria-label={`${e.description}, ${money(e.amountCents)}`}>
+      <div className="receipt-top">
+        {title}
+        <div className="receipt-amount">
+          <strong>{money(e.amountCents)}</strong>
+          <ExpenseMenu expense={e} meId={meId} ownerId={ownerId} onEdit={onEdit} onDeleted={onDeleted} />
+        </div>
+      </div>
+      {body}
     </article>
   );
 }

@@ -154,7 +154,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                 <div key={label} className="receipts">
                   <MonthLabel label={label} />
                   {rows.map((e: any) => (
-                    <ReceiptCard key={e.id} expense={e} meId={me?.id} ownerId={g.ownerId} colorOf={colorOf} onEdit={onEdit}
+                    <ReceiptCard key={e.id} expense={e} meId={me?.id} ownerId={g.ownerId} colorOf={colorOf} collapsible onEdit={onEdit}
                       onDeleted={() => { loadGroup(g.expenses.length); loadMoney(); }} />
                   ))}
                 </div>

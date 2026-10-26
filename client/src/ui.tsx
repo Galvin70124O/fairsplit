@@ -54,11 +54,12 @@ export function memberColors(members: MemberRow[]): (userId: string) => string {
 export const initials = (name: string) =>
   name.split(" ").filter(w => /^[\p{L}\p{N}]/u.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase(); // "Galvin (Demo)" -> "G"
 
-export function Avatar({ name, size = 28, color }: { name: string; size?: number; color?: string }) {
+/** `single` shows one initial, for overlapping stacks where two letters would be clipped. */
+export function Avatar({ name, size = 28, color, single }: { name: string; size?: number; color?: string; single?: boolean }) {
   return (
     <span className="avatar" title={name} aria-hidden="true"
       style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.38)), ...(color ? { ["--av" as any]: color } : {}) }}>
-      {initials(name)}
+      {single ? initials(name).slice(0, 1) : initials(name)}
     </span>
   );
 }
@@ -66,7 +67,7 @@ export function Avatar({ name, size = 28, color }: { name: string; size?: number
 export function AvatarRow({ people, max = 5, size = 28 }: { people: { name: string; color?: string }[]; max?: number; size?: number }) {
   return (
     <span className="avatar-row" aria-label={people.map(p => p.name).join(", ")} role="img">
-      {people.slice(0, max).map((p, i) => <Avatar key={`${p.name}-${i}`} name={p.name} color={p.color} size={size} />)}
+      {people.slice(0, max).map((p, i) => <Avatar key={`${p.name}-${i}`} name={p.name} color={p.color} size={size} single />)}
       {people.length > max && <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: 11 }}>+{people.length - max}</span>}
     </span>
   );

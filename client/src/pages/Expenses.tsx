@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { SearchX } from "lucide-react";
 import ReceiptCard from "../Receipt";
-import { Empty, ErrorText, MonthLabel, PageHead, SkeletonCards, User, byMonth, money, Spinner } from "../ui";
+import { Empty, ErrorText, MonthLabel, PageHead, SkeletonCards, User, byMonth, money, Spinner, memberColors } from "../ui";
 
 const PAGE = 15;
 
@@ -44,6 +44,8 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
     return () => clearTimeout(t);
   }, [q]);
 
+  // Member colours per group, from the /groups data this page already loads for the filter.
+  const colors = Object.fromEntries(groups.map(g => [g.id, memberColors(g.members)]));
   const filtered = !!(q.search || q.groupId || q.categoryId || q.month);
 
   return (
@@ -68,7 +70,8 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
             {byMonth<any>(x).map(([label, rows]) => (
               <div key={label} className="receipts">
                 <MonthLabel label={label} />
-                {rows.map(e => <ReceiptCard key={e.id} expense={e} meId={me?.id} showGroup onEdit={onEdit} onDeleted={() => load(x.length)} />)}
+                {rows.map(e => <ReceiptCard key={e.id} expense={e} meId={me?.id} showGroup onEdit={onEdit} onDeleted={() => load(x.length)}
+                  colorOf={uid => (e.group ? colors[e.group.id]?.(uid) : "var(--brand)")} />)}
               </div>
             ))}
           </div>

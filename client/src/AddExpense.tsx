@@ -30,7 +30,13 @@ function defaultCategory(cats: { id: string; name: string }[]) {
   try { last = localStorage.getItem(LAST_CATEGORY); } catch { /* storage unavailable */ }
   return cats.find(c => c.id === last)?.id ?? cats.find(c => c.name === "Food")?.id ?? cats[0]?.id ?? "";
 }
-const rememberCategory = (id: string) => { try { localStorage.setItem(LAST_CATEGORY, id); } catch { /* storage unavailable */ } };
+/** Budget hint for your share of this expense. Never shows a negative "left" amount. */
+function budgetNote(remaining: number, share: number) {
+  if (remaining <= 0) return `You're already ${money(-remaining)} over budget this month. This adds ${money(share)}.`;
+  if (share > remaining) return `This takes you ${money(share - remaining)} over your budget.`;
+  return `Your share is ${Math.round((share / remaining) * 100)}% of your remaining budget this month. ${money(remaining - share)} left after this.`;
+}
+const rememberCategory =(id: string) => { try { localStorage.setItem(LAST_CATEGORY, id); } catch { /* storage unavailable */ } };
 
 export default function AddExpense({ go, groupId, select, expenseId, sheet, onClose }: Props) {
   const [cats, setCats] = useState<any[]>([]);
@@ -324,12 +330,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
           {payerShares ? "." : `. ${payerName} isn't included in the split, so they cover the others in full.`}
         </p>
       )}
-      {afford && hasBudget && myShare > 0 && !expenseId && (
-        <p className="note">
-          Your share is {afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than all"} of your remaining
-          budget this month. {money(afford.remainingCents - myShare)} left after this.
-        </p>
-      )}
+      {afford && hasBudget && myShare > 0 && !expenseId && <p className="note">{budgetNote(afford.remainingCents, myShare)}</p>}
       {!sheet && (
         <div className="actions">
           <ErrorText text={err} />
