@@ -18,14 +18,15 @@ type Props = { receiver: { name: string; upiId: string }; amountCents: number; g
 export default function UpiPay({ receiver, amountCents, groupName, onPaid }: Props) {
   const [mode, setMode] = useState<"qr" | "confirm">();
   const link = upiLink({ upiId: receiver.upiId, name: receiver.name, amountCents, note: `FairSplit ${groupName}` });
-  const label = `Pay ${money(amountCents)} via UPI`;
+  // The handoff card already shows the amount in large type.
+  const label = "Pay via UPI";
 
   return (
     <>
       {onPhone()
         // Let the browser follow the upi:// link, then ask on return.
-        ? <a className="btn sm primary" href={link} onClick={() => setTimeout(() => setMode("confirm"), 400)}>{label}</a>
-        : <button className="btn sm primary" onClick={() => setMode("qr")}>{label}</button>}
+        ? <a className="btn sm primary" aria-label={`Pay ${money(amountCents)} to ${receiver.name} via UPI`} href={link} onClick={() => setTimeout(() => setMode("confirm"), 400)}>{label}</a>
+        : <button className="btn sm primary" aria-label={`Pay ${money(amountCents)} to ${receiver.name} via UPI`} onClick={() => setMode("qr")}>{label}</button>}
       {mode === "qr" && <QrModal receiver={receiver} amountCents={amountCents} link={link} onClose={() => setMode(undefined)} onPaid={() => setMode("confirm")} />}
       <Modal open={mode === "confirm"} title="Did you complete the payment?" onClose={() => setMode(undefined)}
         footer={<>
