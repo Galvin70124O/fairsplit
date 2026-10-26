@@ -484,9 +484,9 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .receipt-preview .rp-head { padding: 18px 20px 14px; text-align: center; display: grid; gap: 2px; }
 .receipt-preview .rp-head small { color: var(--text-3); letter-spacing: .12em; text-transform: uppercase; font-weight: 600; font-size: 11px; }
 .receipt-preview .rp-head b { font-family: var(--font-display); font-weight: 650; font-size: 16px; overflow-wrap: anywhere; }
-.receipt-preview dl { margin: 0; padding: 14px 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; column-gap: 12px; font-size: 13.5px; }
+.receipt-preview dl { margin: 0; padding: 14px 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; font-size: 13.5px; }
 .receipt-preview dt { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
-.receipt-preview dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.receipt-preview dd { margin: 0; padding-left: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .receipt-preview .total { padding-top: 10px; border-top: 1.5px dashed var(--border-strong); font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--text); }
 .receipt-preview .note { padding: 0 20px 12px; color: var(--text-2); font-size: 13px; }
 .receipt-preview .actions { padding: 16px 20px 20px; display: grid; gap: 8px; }
