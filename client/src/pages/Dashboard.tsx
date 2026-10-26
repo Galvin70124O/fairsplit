@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Coffee, Plus, Users } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import { api } from "../api";
 import ReceiptCard from "../Receipt";
 import TrendChart, { Trend } from "../TrendChart";
-import { BalancePill, Empty, ErrorText, Loading, Skeleton, SkeletonCards, User, money, useCountUp } from "../ui";
+import { BalancePill, Empty, ErrorText, Loading, Skeleton, User, money, useCountUp, memberColors } from "../ui";
 
-type GroupBalance = { id: string; name: string; members: number; balance: number };
+type GroupBalance = { id: string; name: string; members: number; balance: number; colorOf: (userId: string) => string };
 
 export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go: (p: string) => void; openGroup: (id: string) => void; onEdit: (expenseId: string) => void }) {
   const [d, setD] = useState<any>();
@@ -17,7 +17,8 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
   // Per-group balances (all expenses + confirmed payments) drive both the summary and "Balances by group".
   const loadBalances = () => api("/groups").then((gs: any[]) => Promise.all(gs.map(async g => {
     const s = await api(`/groups/${g.id}/settlements`);
-    return { id: g.id, name: g.name, members: g.members.length, balance: me ? s.balances[me.id] ?? 0 : 0 };
+    // Member colours come from the same /groups data, so avatars match the group page.
+    return { id: g.id, name: g.name, members: g.members.length, balance: me ? s.balances[me.id] ?? 0 : 0, colorOf: memberColors(g.members) };
   }))).then(setGroups).catch(() => setGroups([]));
   const load = () => {
     api("/dashboard/trend").then(setTrend).catch(() => setTrend(null));
@@ -110,10 +111,11 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
               <div className="receipts">
                 {d.recent.map((e: any) => (
                   <ReceiptCard key={e.id} expense={{ ...e, group: e.group ? { ...e.group, name: groupName(e.group.id) ?? "Group" } : null }}
-                    meId={me?.id} showGroup onEdit={onEdit} onDeleted={load} />
+                    meId={me?.id} showGroup onEdit={onEdit} onDeleted={load}
+                    colorOf={uid => (e.group ? groups?.find(g => g.id === e.group.id)?.colorOf(uid) : "var(--brand)")} />
                 ))}
               </div>
-            ) : <div className="panel"><Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first one and FairSplit will do the maths." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} /></div>}
+            ) : <div className="panel"><Empty art="chai" title="No expenses yet" text="Chai's on you? Add the first one and FairSplit will do the maths." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} /></div>}
           </section>
         </div>
 
@@ -132,7 +134,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
                     </li>
                   ))}
                 </ul>
-              ) : <Empty icon={Users} text="No groups yet. Start one for your room, trip or project team." action={<button className="link" onClick={() => go("groups")}>Create a group</button>} />}
+              ) : <Empty art="notebook" text="No groups yet. Start one for your room, trip or project team." action={<button className="link" onClick={() => go("groups")}>Create a group</button>} />}
             </div>
           </section>
 
@@ -149,7 +151,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
                     </li>
                   ))}
                 </ul>
-              ) : <Empty text="Nothing spent this month. Your wallet says thanks." />}
+              ) : <Empty art="piggy" text="Nothing spent this month. Your wallet says thanks." />}
             </div>
           </section>
         </aside>

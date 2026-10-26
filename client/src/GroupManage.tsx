@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api } from "./api";
-import { ErrorText, Modal } from "./ui";
+import { ErrorText, Modal, Spinner } from "./ui";
 import { useToast } from "./toast";
 
 type Group = { id: string; name: string; inviteCode: string };
@@ -44,7 +44,7 @@ export function GroupSettings({ group, onClose, onChanged, onDeleted }: { group:
           <input value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="off" />
         </label>
         <ErrorText text={err.delete} />
-        <div><button className="btn danger sm" disabled={confirm.trim() !== group.name || busy === "delete"}>{busy === "delete" ? "Deleting…" : "Delete group"}</button></div>
+        <div><button className="btn danger sm" disabled={confirm.trim() !== group.name || busy === "delete"} aria-busy={busy === "delete"}>{busy === "delete" && <Spinner />}{busy === "delete" ? "Deleting…" : "Delete group"}</button></div>
       </form>
     </Modal>
   );

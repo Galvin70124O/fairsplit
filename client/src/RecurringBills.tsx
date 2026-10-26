@@ -57,7 +57,7 @@ export default function RecurringBills({ groupId, meId, ownerId, onChanged }: { 
               </li>
             ))}
           </ul>
-        ) : <Empty icon={Repeat} title="No recurring bills" text="Rent, mess and Wi-Fi can add themselves. Tick Repeats monthly when you add one." />}
+        ) : <Empty art="notebook" title="No recurring bills" text="Rent, mess and Wi-Fi can add themselves. Tick Repeats monthly when you add one." />}
       </div>
       <ErrorText text={err} />
       <Modal open={!!deleting} title="Stop this recurring bill?" onClose={() => setDeleting(undefined)}

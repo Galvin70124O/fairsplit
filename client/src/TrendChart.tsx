@@ -44,6 +44,7 @@ export default function TrendChart({ trend }: { trend: Trend }) {
     const current = m.month === trend.current.month;
     return { label: monthLabel(m.month), actual: m.spentCents, rest: current ? Math.max(0, trend.current.projectedCents - m.spentCents) : 0, current };
   });
+  const empty = rows.every(r => r.actual === 0 && r.rest === 0);
   return (
     <figure className="trend">
       <div aria-hidden="true">
@@ -51,7 +52,9 @@ export default function TrendChart({ trend }: { trend: Trend }) {
           <BarChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: -8 }} barCategoryGap="38%">
             <CartesianGrid vertical={false} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} />
-            <YAxis tickFormatter={compact} tickLine={false} axisLine={false} width={44} tickCount={4} allowDecimals={false} />
+            {/* With nothing spent yet, every tick would read "0": show a single 0 on the baseline instead. */}
+            <YAxis tickFormatter={compact} tickLine={false} axisLine={false} width={44} tickCount={4} allowDecimals={false}
+              {...(empty ? { domain: [0, 1], ticks: [0] } : {})} />
             <Tooltip content={<Tip />} cursor={{ className: "chart-cursor" } as any} isAnimationActive={false} />
             <Bar dataKey="actual" stackId="m" maxBarSize={22} shape={ActualShape} isAnimationActive={false} />
             <Bar dataKey="rest" stackId="m" maxBarSize={22} shape={RestShape} isAnimationActive={false} />

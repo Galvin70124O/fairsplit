@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { api } from "./api";
-import { ErrorText, Modal, money, useDismiss } from "./ui";
+import { ErrorText, Modal, money, useDismiss, Spinner } from "./ui";
 import { useToast } from "./toast";
 
 type Props = {
@@ -48,7 +48,7 @@ export default function ExpenseMenu({ expense, meId, ownerId, onEdit, onDeleted 
       <Modal open={confirming} title="Delete this expense?" onClose={() => setConfirming(false)}
         footer={<>
           <button data-sound="click" className="btn" onClick={() => setConfirming(false)} data-autofocus>Cancel</button>
-          <button className="btn danger" disabled={deleting} onClick={remove}>{deleting ? "Deleting…" : "Delete expense"}</button>
+          <button className="btn danger" disabled={deleting} onClick={remove} aria-busy={deleting}>{deleting && <Spinner />}{deleting ? "Deleting…" : "Delete expense"}</button>
         </>}>
         <p>{expense.description} ({money(expense.amountCents)}) will be removed for everyone in the split, and balances will be recalculated. This can't be undone.</p>
         <ErrorText text={err} />

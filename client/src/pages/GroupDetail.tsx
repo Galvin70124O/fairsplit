@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Coffee, Copy, Handshake, Plus, ReceiptText, Settings } from "lucide-react";
+import { ArrowLeftRight, Copy, Plus, ReceiptText, Settings } from "lucide-react";
 import { api } from "../api";
 import ReceiptCard from "../Receipt";
 import HandoffCard from "../Handoff";
@@ -9,7 +9,7 @@ import RecurringBills from "../RecurringBills";
 import { FairnessMeter, Shares, shareSlices } from "../Fairness";
 import {
   Avatar, AvatarRow, BalancePill, Skeleton, Empty, ErrorText, Loading, MonthLabel, Modal, RingWithLegend, Segmented, SkeletonCards, Stamp, TabPanel, Tabs, User,
-  byMonth, memberColors, money, orderMembers, shortDate,
+  byMonth, memberColors, money, orderMembers, shortDate, Spinner,
 } from "../ui";
 import { useToast } from "../toast";
 import { play } from "../feedback";
@@ -154,18 +154,18 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                 <div key={label} className="receipts">
                   <MonthLabel label={label} />
                   {rows.map((e: any) => (
-                    <ReceiptCard key={e.id} expense={e} meId={me?.id} ownerId={g.ownerId} colorOf={colorOf} onEdit={onEdit}
+                    <ReceiptCard key={e.id} expense={e} meId={me?.id} ownerId={g.ownerId} colorOf={colorOf} collapsible onEdit={onEdit}
                       onDeleted={() => { loadGroup(g.expenses.length); loadMoney(); }} />
                   ))}
                 </div>
               ))}
             </div>
-          ) : <div className="panel"><Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first bill and everyone's share is worked out for you."
+          ) : <div className="panel"><Empty art="chai" title="No expenses yet" text="Chai's on you? Add the first bill and everyone's share is worked out for you."
             action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add the first one</button>} /></div>}
           {g.expenses.length < g._count.expenses && (
             <div className="more-row">
               <span className="muted">Showing {g.expenses.length} of {g._count.expenses}</span>
-              <button data-sound="click" className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : "Show older"}</button>
+              <button data-sound="click" className="btn sm" onClick={showMore} disabled={more} aria-busy={more}>{more && <Spinner />}{more ? "Loading…" : "Show older"}</button>
             </div>
           )}
         </TabPanel>
@@ -214,7 +214,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                   );
                 })}
               </div>
-            ) : <div className="panel"><Empty icon={Handshake} title="All square" text={`Nobody owes anybody in ${g.name}. Chai to celebrate?`} /></div>}
+            ) : <div className="panel"><Empty art="chai" title="All square" text={`Nobody owes anybody in ${g.name}. Chai to celebrate?`} /></div>}
           </section>
 
           {pending.length > 0 && (
@@ -251,7 +251,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                     </li>
                   ))}
                 </ul>
-              ) : <Empty icon={ReceiptText} text="No payments recorded yet. They'll show up here with a stamp." />}
+              ) : <Empty art="notebook" text="No payments recorded yet. They'll show up here with a stamp." />}
             </div>
           </section>
         </TabPanel>
@@ -305,7 +305,7 @@ function PayModal({ transfer, receiverName, groupId, onClose, onPaid }: {
     <Modal open title={`Record a payment to ${receiverName}`} onClose={onClose}
       footer={<>
         <button type="button" data-sound="click" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" form="pay-form" data-sound="click" className="btn primary" disabled={!valid || saving}>{saving ? "Saving…" : "Mark as paid"}</button>
+        <button type="submit" form="pay-form" data-sound="click" className="btn primary" disabled={!valid || saving} aria-busy={saving}>{saving && <Spinner />}{saving ? "Saving…" : "Mark as paid"}</button>
       </>}>
       <form id="pay-form" className="modal-form" onSubmit={submit}>
         <label className="field">Amount (₹)

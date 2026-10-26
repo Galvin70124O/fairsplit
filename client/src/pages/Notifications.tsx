@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Bell, BellOff, HandCoins, PiggyBank, Repeat } from "lucide-react";
+import { Bell, HandCoins, PiggyBank, Repeat } from "lucide-react";
 import { Empty, ErrorText, PageHead, SkeletonCards, shortDate } from "../ui";
 
 const ICON: Record<string, typeof Bell> = { BUDGET_WARNING: PiggyBank, SETTLEMENT_REMINDER: HandCoins, PAYMENT_REMINDER: HandCoins, RECURRING_EXPENSE: Repeat };
@@ -32,7 +32,7 @@ export default function Notifications() {
               );
             })}
           </ul>
-        ) : <Empty icon={BellOff} title="All quiet" text="Budget nudges and payment updates from your groups will show up here." />}
+        ) : <Empty art="notebook" title="All quiet" text="Budget nudges and payment updates from your groups will show up here." />}
       </div>
     </>
   );

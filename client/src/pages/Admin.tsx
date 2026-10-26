@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { api } from "../api";
 import { MonitorPlay } from "lucide-react";
-import { Empty, ErrorText, Modal, PageHead, Skeleton, SkeletonRows, shortDate } from "../ui";
+import { Empty, ErrorText, Modal, PageHead, Skeleton, SkeletonRows, shortDate, Spinner } from "../ui";
 import { useToast } from "../toast";
 
 type Stats = { users: number; groups: number; expenses: number; settlements: number; activeDemos: number };
@@ -86,7 +86,7 @@ export default function Admin() {
       <Modal open={!!removing} title="Delete this demo workspace?" onClose={() => setRemoving(undefined)}
         footer={<>
           <button data-sound="click" className="btn" onClick={() => setRemoving(undefined)} data-autofocus>Cancel</button>
-          <button className="btn danger" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete workspace"}</button>
+          <button className="btn danger" onClick={remove} disabled={busy} aria-busy={busy}>{busy && <Spinner />}{busy ? "Deleting…" : "Delete workspace"}</button>
         </>}>
         <p>Its 7 demo users, groups, expenses and payments are removed now. Any tab still showing it will be signed out.</p>
       </Modal>

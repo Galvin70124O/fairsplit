@@ -1,148 +1,101 @@
-import TrendChart, { Trend } from "../TrendChart";
-import ReceiptCard, { ReceiptExpense } from "../Receipt";
+import { ArrowRight } from "lucide-react";
+import ReceiptCard from "../Receipt";
 import HandoffCard from "../Handoff";
-import { BalancePill, CategoryIcon, LogoMark, RingWithLegend, memberColor, money } from "../ui";
+import { Cta, GroupRingCard, MarketingShell, SAMPLE_RECEIPT, color, person } from "./Marketing";
 import type { PublicPath } from "../App";
 
-// Static sample data for the product previews (amounts in paise, like the real app).
-const SAMPLE_TREND: Trend = {
-  months: [["2026-05", 382000], ["2026-06", 410500], ["2026-07", 526000], ["2026-08", 448000], ["2026-09", 469000], ["2026-10", 421575]]
-    .map(([month, spentCents]) => ({ month: month as string, spentCents: spentCents as number })),
-  current: {
-    month: "2026-10", spentCents: 421575, projectedCents: 484404, day: 22, daysInMonth: 31,
-    fixedPaidCents: 312000, fixedExpectedCents: 18000, variableSoFarCents: 109575, variableProjectedCents: 44829, variablePerDayCents: 4981,
-    method: "₹3,300.00 in recurring bills (₹3,120.00 paid, ₹180.00 still due) + ₹1,095.75 variable so far + 9 days at ₹49.81/day.",
-  },
-};
-const PEOPLE = [["p", "Priya Nair"], ["r", "Rahul Mehta"], ["s", "Sneha Iyer"], ["a", "Arjun Rao"]] as const;
-const color = (id: string) => memberColor(PEOPLE.findIndex(([k]) => k === id));
-const person = (id: string) => ({ id, name: PEOPLE.find(([k]) => k === id)![1] });
-const SAMPLE_RECEIPT: ReceiptExpense = {
-  id: "sample", description: "Chai and samosas, canteen", amountCents: 34000, date: "2026-10-21T00:00:00Z", splitMethod: "SHARES",
-  category: { name: "Food" }, payer: person("r"),
-  participants: [["p", 8500], ["r", 8500], ["s", 5667], ["a", 11333]].map(([id, shareCents]) => ({ userId: id as string, shareCents: shareCents as number, user: person(id as string) })),
-};
-const RING = [["p", 612000], ["r", 588000], ["s", 455000], ["a", 701000]] as const;
-const BUDGETS = [["Food", 200000, 121100], ["Transport", 120000, 104000], ["Entertainment", 80000, 91500]] as const;
+type Nav = { path: PublicPath; navigate: (p: PublicPath) => void; signedIn: boolean };
 
-function Ring() {
-  return (
-    <div className="panel" style={{ padding: 20 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-        <h3>Room 214</h3><BalancePill cents={184250} />
-      </div>
-      <RingWithLegend size={112} label="Sample: share of Room 214's spending" slices={RING.map(([id, v]) => ({ key: id, name: person(id).name, value: v, color: color(id) }))} />
-    </div>
-  );
-}
+/** A hand-drawn style underline that inks itself in under the hero phrase. */
+const Underline = () => (
+  <svg className="hand-underline" viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M4 12.5C48 6 96 4.5 148 6.5c40 1.5 78 3.5 118 2.2 10-.3 20-1.2 30-2.4" fill="none" stroke="var(--warn)" strokeWidth="5" strokeLinecap="round" />
+    <path d="M30 15c50-4 120-5 190-3" fill="none" stroke="var(--warn)" strokeWidth="2.5" strokeLinecap="round" opacity=".55" />
+  </svg>
+);
 
-export default function Landing({ navigate }: { navigate: (p: PublicPath) => void }) {
-  const to = (p: PublicPath) => (e: React.MouseEvent) => { e.preventDefault(); navigate(p); };
+/* Tiny original line drawings for the teasers: ink in currentColor, one teal or saffron accent each. */
+const Mini = ({ children }: { children: React.ReactNode }) => (
+  <svg className="mini" width="44" height="44" viewBox="0 0 44 44" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+const MINI = {
+  // A circle cut into four uneven slices, one lifted out.
+  split: <Mini><path d="M22 6a16 16 0 0 1 15.4 11.6L22 22Z" fill="var(--brand)" fillOpacity=".2" stroke="var(--brand)" strokeWidth="1.8" /><path d="M20 24 4.9 28.3A16 16 0 0 1 20 6v18Z" stroke="currentColor" strokeWidth="1.8" /><path d="M21.5 25.5 36.8 21A16 16 0 0 1 9 34.6Z" stroke="currentColor" strokeWidth="1.8" /></Mini>,
+  // Three people, three arrows converging on one: fewest payments.
+  fewest: <Mini><circle cx="8" cy="9" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="8" cy="22" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="8" cy="35" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="36" cy="22" r="5" fill="var(--brand)" fillOpacity=".2" stroke="var(--brand)" strokeWidth="1.8" /><path d="M13 10.5 29 19M13 22h16M13 33.5 29 25" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.5 2.5" /><path d="m27 17 3.5 2.3-1.8 3.7" stroke="var(--brand)" strokeWidth="1.6" /></Mini>,
+  // A phone with a tap ripple: UPI in one tap.
+  upi: <Mini><rect x="11" y="4" width="20" height="36" rx="4" stroke="currentColor" strokeWidth="1.8" /><path d="M18 8h6" stroke="currentColor" strokeWidth="1.6" /><circle cx="21" cy="24" r="3" fill="var(--brand)" stroke="var(--brand)" strokeWidth="1.6" /><path d="M14.5 24a6.5 6.5 0 0 1 13 0M11.5 24a9.5 9.5 0 0 1 19 0" stroke="var(--brand)" strokeWidth="1.5" strokeOpacity=".6" /></Mini>,
+  // Three heads around a table: a group.
+  group: <Mini><circle cx="12" cy="14" r="4.5" stroke="currentColor" strokeWidth="1.8" /><circle cx="32" cy="14" r="4.5" stroke="currentColor" strokeWidth="1.8" /><circle cx="22" cy="10" r="4.5" fill="var(--warn)" fillOpacity=".25" stroke="var(--warn)" strokeWidth="1.8" /><path d="M6 32h32M10 32v6M34 32v6" stroke="currentColor" strokeWidth="1.8" /><path d="M5 27c1-4 4-6 7-6s6 2 7 6M25 27c1-4 4-6 7-6s6 2 7 6" stroke="currentColor" strokeWidth="1.6" /></Mini>,
+  // A small receipt with a torn edge.
+  receipt: <Mini><path d="M11 5h22v32l-3.7-2.4-3.6 2.4-3.7-2.4-3.7 2.4-3.6-2.4L11 37Z" stroke="currentColor" strokeWidth="1.8" /><path d="M16 13h12M16 19h8M16 25h12" stroke="currentColor" strokeWidth="1.5" strokeOpacity=".55" /><path d="M24 19h4" stroke="var(--warn)" strokeWidth="2" /></Mini>,
+  // A tiny split ring.
+  ring: <Mini><circle cx="22" cy="22" r="14" stroke="var(--fill)" strokeWidth="6" /><path d="M22 8a14 14 0 0 1 13.3 9.7" stroke="var(--m1)" strokeWidth="6" /><path d="M35.9 20.6A14 14 0 0 1 24.6 35.8" stroke="var(--m2)" strokeWidth="6" /><path d="M21.4 36A14 14 0 0 1 8.2 25.4" stroke="var(--m3)" strokeWidth="6" /><path d="M8 22.4A14 14 0 0 1 19.4 8.2" stroke="var(--m4)" strokeWidth="6" /></Mini>,
+  // Two circles, a hand-off arrow and a tick: settled.
+  settle: <Mini><circle cx="9" cy="22" r="5.5" stroke="currentColor" strokeWidth="1.8" /><circle cx="35" cy="22" r="5.5" stroke="currentColor" strokeWidth="1.8" /><path d="M16 22h11" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.5 2.5" /><path d="m25 19 3 3-3 3" stroke="currentColor" strokeWidth="1.6" /><circle cx="35" cy="9" r="5" fill="var(--pos)" fillOpacity=".18" stroke="var(--pos)" strokeWidth="1.6" /><path d="m32.8 9 1.6 1.6 3-3" stroke="var(--pos)" strokeWidth="1.6" /></Mini>,
+};
+
+const TEASE_FEATURES = [
+  ["Four ways to split", "Equal, %, shares or exact. Every paisa adds up.", MINI.split],
+  ["Fewest payments", "FairSplit works out who pays whom to square up.", MINI.fewest],
+  ["UPI in one tap", "Pay from your phone, then the receiver confirms.", MINI.upi],
+] as const;
+const TEASE_STEPS = [
+  ["Create a group", "Name it, share the invite code.", MINI.group],
+  ["Add expenses", "Who paid, and who was in on it.", MINI.receipt],
+  ["See who owes whom", "Balances update straight away.", MINI.ring],
+  ["Settle with UPI", "Pay, they confirm, all square.", MINI.settle],
+] as const;
+
+export default function Landing(nav: Nav) {
+  const to = (p: PublicPath) => (e: React.MouseEvent) => { e.preventDefault(); nav.navigate(p); };
   return (
-    <div className="lp">
-      <header className="lp-wrap lp-nav">
-        <a className="logo" href="/" onClick={to("/")}><LogoMark size={28} />FairSplit</a>
-        <nav aria-label="Sections"><a href="#features">Features</a><a href="#how">How it works</a></nav>
-        <div className="lp-actions">
-          <a href="/signin" data-sound="click" className="btn ghost" onClick={to("/signin")}>Sign in</a>
-          <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Get started</a>
+    <MarketingShell {...nav}>
+      <section className="lp-wrap lp-hero">
+        <div>
+          <h1>Fair shares for <em className="underlined">shared rooms.<Underline /></em></h1>
+          <p>Rent, mess fees, the 2 a.m. Maggi run. FairSplit keeps track of who paid for what in your room, trip or project team, splits every bill to the paisa, and tells you the fewest payments to square up.</p>
+          <div className="lp-cta">
+            <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Start splitting, it's free</a>
+            <a href="/how-it-works" data-sound="click" className="btn" onClick={to("/how-it-works")}>See how it works</a>
+          </div>
         </div>
-      </header>
-
-      <main>
-        <section className="lp-wrap lp-hero">
-          <div>
-            <h1>Fair shares for <em>shared rooms.</em></h1>
-            <p>Rent, mess fees, the 2 a.m. Maggi run. FairSplit keeps track of who paid for what in your room, trip or project team, splits every bill to the paisa, and tells you the fewest payments to square up.</p>
-            <div className="lp-cta">
-              <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Start splitting, it's free</a>
-              <a href="/signin" data-sound="click" className="btn" onClick={to("/signin")}>Sign in</a>
-            </div>
+        {/* Papers on a table: tilted and overlapping, they straighten when you hover the stack. */}
+        <div className="lp-stage" aria-hidden="true">
+          <div className="paper" {...{ inert: "" }}><GroupRingCard /></div>
+          <div className="paper" {...{ inert: "" }}><ReceiptCard expense={SAMPLE_RECEIPT} meId="p" colorOf={color} onEdit={() => {}} onDeleted={() => {}} /></div>
+          <div className="paper" {...{ inert: "" }}>
+            <HandoffCard from={{ name: person("r").name, label: "Rahul", color: color("r") }} to={{ name: person("p").name, label: "You", color: color("p") }} amountCents={34000} status="PENDING" meta="UPI · just now" />
           </div>
-          <div className="lp-stage" aria-hidden="true" {...{ inert: "" }}>
-            <Ring />
-            <ReceiptCard expense={SAMPLE_RECEIPT} meId="p" colorOf={color} onEdit={() => {}} onDeleted={() => {}} />
-          </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="lp-section" id="features">
-          <div className="lp-wrap">
-            <h2>Built around how hostel rooms actually spend</h2>
-            <p className="lead">Bills rarely split evenly. Someone skipped dinner, someone had a double portion, someone paid for the cab. FairSplit handles all of it.</p>
-            <div className="lp-features">
-              <article className="lp-feature">
-                <div>
-                  <h3>Four ways to split a bill</h3>
-                  <p>Equal, by percentage, by shares or by exact amounts. Leftover paise are handed out by a fixed rule, so every split adds up to the bill exactly.</p>
-                  <ul><li>Leave out anyone who wasn't there</li><li>Record who actually paid</li><li>See each person's share before you save</li></ul>
-                </div>
-                <div className="lp-art" aria-hidden="true" {...{ inert: "" }}>
-                  <div className="panel" style={{ padding: 20, display: "grid", gap: 16 }}>
-                    <div className="split-head"><h3>Split between</h3>
-                      <span className="segmented"><button>Equal</button><button>%</button><button className="on">Shares</button><button>Exact</button></span></div>
-                    <div className="chips">{PEOPLE.map(([id, n]) => <span key={id} className="chip" aria-pressed="true"><span className="avatar" style={{ width: 28, height: 28, fontSize: 11, ["--av" as any]: color(id) }}>{n[0]}</span>{n.split(" ")[0]}</span>)}</div>
-                  </div>
-                </div>
-              </article>
-
-              <article className="lp-feature">
-                <div>
-                  <h3>Settle with the fewest payments</h3>
-                  <p>FairSplit nets every balance in the group and suggests who pays whom. Four people never need more than three payments, however many bills there were.</p>
-                  <ul><li>Pay over UPI from your phone, or record cash</li><li>The receiver confirms before balances change</li><li>Every payment keeps its stamp in the history</li></ul>
-                </div>
-                <div className="lp-art" aria-hidden="true" {...{ inert: "" }}>
-                  <HandoffCard from={{ name: "Rahul Mehta", label: "Rahul", color: color("r") }} to={{ name: "Priya Nair", label: "Priya", color: color("p") }} amountCents={34000} status="PENDING" meta="UPI · 21 Oct" />
-                  <HandoffCard from={{ name: "Arjun Rao", label: "Arjun", color: color("a") }} to={{ name: "Priya Nair", label: "Priya", color: color("p") }} amountCents={81200} status="CONFIRMED" meta="Cash · 18 Oct" />
-                </div>
-              </article>
-
-              <article className="lp-feature">
-                <div>
-                  <h3>Budgets with a month-end forecast</h3>
-                  <p>Set a monthly limit per category and get a nudge at 80%. The forecast counts rent and mess once, at their usual amount, and projects only the rest from your daily pace.</p>
-                </div>
-                <div className="lp-art" aria-hidden="true" {...{ inert: "" }}>
-                  <div className="panel">
-                    <ul className="rows budget-list">
-                      {BUDGETS.map(([n, l, sp]) => {
-                        const pct = Math.round((sp / l) * 100);
-                        return (
-                          <li key={n}><CategoryIcon name={n} />
-                            <span className="b-name"><b>{n}</b><small className="num">{money(sp)} of {money(l)} · {pct}%</small></span>
-                            <span className="b-left"><b className={`num${sp > l ? " neg" : ""}`}>{sp > l ? `${money(sp - l)} over` : `${money(l - sp)} left`}</b></span>
-                            <div className="bar"><i className={pct > 100 ? "neg" : pct >= 80 ? "warn" : ""} style={{ width: `${Math.min(100, pct)}%` }} /></div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                  <div className="panel"><TrendChart trend={SAMPLE_TREND} /></div>
-                </div>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <section className="lp-section" id="how">
-          <div className="lp-wrap">
-            <h2>How it works</h2>
-            <ol className="lp-steps">
-              <li className="panel"><span className="step-no">1</span><h3>Start a group</h3><p>Name it after your room, trip or project and share the invite code.</p></li>
-              <li className="panel"><span className="step-no">2</span><h3>Add bills as they happen</h3><p>Amount, who paid, who was in. Everyone's balance updates straight away.</p></li>
-              <li className="panel"><span className="step-no">3</span><h3>Settle up over chai</h3><p>Follow the suggested payments. The receiver confirms, and the group is square.</p></li>
-            </ol>
-          </div>
-        </section>
-      </main>
-
-      <footer className="lp-footer">
+      <section className="lp-section">
         <div className="lp-wrap">
-          <span className="logo"><LogoMark size={22} />FairSplit</span>
-          <span>© 2026 FairSplit. Made for students sharing rooms, trips and projects.</span>
-          <nav aria-label="Footer"><a href="#features">Features</a><a href="#how">How it works</a><a href="/signin" onClick={to("/signin")}>Sign in</a></nav>
+          <h2>Built around how hostel rooms actually spend</h2>
+          <div className="teasers">
+            {TEASE_FEATURES.map(([t, d, art]) => <div key={t} className="panel teaser">{art}<h3>{t}</h3><p>{d}</p></div>)}
+          </div>
+          <a className="more-link" href="/features" onClick={to("/features")}>See all features <ArrowRight size={16} /></a>
         </div>
-      </footer>
-    </div>
+      </section>
+
+      <section className="lp-section">
+        <div className="lp-wrap">
+          <h2>How it works</h2>
+          <ol className="teaser-steps">
+            {TEASE_STEPS.map(([t, d, art], i) => (
+              <li key={t} className="panel">
+                <span className="step-top"><span className="step-no">{i + 1}</span>{art}</span>
+                <h3>{t}</h3><p>{d}</p>
+              </li>
+            ))}
+          </ol>
+          <a className="more-link" href="/how-it-works" onClick={to("/how-it-works")}>See how it works <ArrowRight size={16} /></a>
+        </div>
+      </section>
+
+      <Cta navigate={nav.navigate} signedIn={nav.signedIn} />
+    </MarketingShell>
   );
 }

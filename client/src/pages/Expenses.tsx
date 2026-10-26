@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Coffee, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import ReceiptCard from "../Receipt";
-import { Empty, ErrorText, MonthLabel, PageHead, SkeletonCards, User, byMonth, money } from "../ui";
+import { Empty, ErrorText, MonthLabel, PageHead, SkeletonCards, User, byMonth, money, Spinner, memberColors } from "../ui";
 
 const PAGE = 15;
 
@@ -44,6 +44,8 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
     return () => clearTimeout(t);
   }, [q]);
 
+  // Member colours per group, from the /groups data this page already loads for the filter.
+  const colors = Object.fromEntries(groups.map(g => [g.id, memberColors(g.members)]));
   const filtered = !!(q.search || q.groupId || q.categoryId || q.month);
 
   return (
@@ -68,20 +70,21 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
             {byMonth<any>(x).map(([label, rows]) => (
               <div key={label} className="receipts">
                 <MonthLabel label={label} />
-                {rows.map(e => <ReceiptCard key={e.id} expense={e} meId={me?.id} showGroup onEdit={onEdit} onDeleted={() => load(x.length)} />)}
+                {rows.map(e => <ReceiptCard key={e.id} expense={e} meId={me?.id} showGroup onEdit={onEdit} onDeleted={() => load(x.length)}
+                  colorOf={uid => (e.group ? colors[e.group.id]?.(uid) : "var(--brand)")} />)}
               </div>
             ))}
           </div>
           <div className="panel list-foot">
             <span className="text-2">{x.length < page.total ? `Showing ${x.length} of ${page.total} expenses` : `${page.total} expense${page.total === 1 ? "" : "s"}`} · your share <b className="num">{money(page.myShareCents)}</b></span>
-            {x.length < page.total && <button data-sound="click" className="btn sm" onClick={showMore} disabled={more}>{more ? "Loading…" : `Show older (${page.total - x.length})`}</button>}
+            {x.length < page.total && <button data-sound="click" className="btn sm" onClick={showMore} disabled={more} aria-busy={more}>{more && <Spinner />}{more ? "Loading…" : `Show older (${page.total - x.length})`}</button>}
           </div>
         </>
       ) : (
         <div className="panel">
           {filtered
             ? <Empty icon={SearchX} title="Nothing matches" text="No expenses match these filters." action={<button className="link" onClick={() => setQ({ search: "", groupId: "", categoryId: "", month: "" })}>Clear filters</button>} />
-            : <Empty icon={Coffee} title="No expenses yet" text="Chai's on you? Add the first one and FairSplit splits it to the paisa." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} />}
+            : <Empty art="chai" title="No expenses yet" text="Chai's on you? Add the first one and FairSplit splits it to the paisa." action={<button data-sound="click" className="btn primary sm" onClick={() => go("add")}>Add an expense</button>} />}
         </div>
       )}
     </>

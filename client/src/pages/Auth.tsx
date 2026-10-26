@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api } from "../api";
-import { ErrorText, LogoMark } from "../ui";
+import { ErrorText, LogoMark, Spinner } from "../ui";
 import type { PublicPath } from "../App";
 
 export default function Auth({ mode, navigate, done }: { mode: "signin" | "register"; navigate: (p: PublicPath) => void; done: () => void }) {
@@ -44,7 +44,7 @@ export default function Auth({ mode, navigate, done }: { mode: "signin" | "regis
             {reg && <span className="hint">At least 8 characters.</span>}
           </label>
           <ErrorText text={err} />
-          <button data-sound="click" className="btn primary block" disabled={busy}>{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
+          <button data-sound="click" className="btn primary block" disabled={busy} aria-busy={busy}>{busy && <Spinner />}{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
         </form>
         <p className="auth-alt">
           {reg ? "Already have an account? " : "New to FairSplit? "}

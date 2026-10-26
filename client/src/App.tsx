@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, House, LogOut, Moon, PiggyBank, Plus, ReceiptText, ShieldCheck, Sun, UserRound, Users } from "lucide-react";
-import { api, clearSession, getToken, isDemoSession, setDemoToken } from "./api";
+import { api, clearSession, getToken, isDemoSession, newPageView, setDemoToken } from "./api";
 import { Avatar, LogoMark, User, useDismiss, usePhone } from "./ui";
 import AddExpense from "./AddExpense";
 import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
+import { Features, HowItWorks } from "./pages/Marketing";
 import Dashboard from "./pages/Dashboard";
 import Groups from "./pages/Groups";
 import GroupDetail from "./pages/GroupDetail";
@@ -35,11 +36,18 @@ const isSheet = (p: string) => p === "add" || p === "edit";
 const THEME_KEY = "fairsplit_theme_v3";
 const readTheme = () => { try { return localStorage.getItem(THEME_KEY) === "dark"; } catch { return false; } };
 
-/** Signed-out pages live at real paths so the landing page can be linked to. */
-export type PublicPath = "/" | "/signin" | "/register";
+/** Public pages live at real paths so they can be linked to. Features and How it works stay visible when signed in. */
+export type PublicPath = "/" | "/signin" | "/register" | "/features" | "/how-it-works";
+const PATHS: PublicPath[] = ["/", "/signin", "/register", "/features", "/how-it-works"];
+const isMarketing = (p: PublicPath) => p === "/features" || p === "/how-it-works";
 const currentPath = (): PublicPath => {
-  const p = window.location.pathname;
-  return p === "/signin" || p === "/register" ? p : "/";
+  const p = window.location.pathname.replace(/\/+$/, "") || "/";
+  return PATHS.includes(p as PublicPath) ? (p as PublicPath) : "/";
+};
+const APP_TITLE = "FairSplit · Shared expenses for rooms, trips and teams";
+const TITLES: Record<PublicPath, string> = {
+  "/": APP_TITLE, "/signin": "Sign in · FairSplit", "/register": "Create your account · FairSplit",
+  "/features": "Features · FairSplit", "/how-it-works": "How it works · FairSplit",
 };
 
 export default function App() {
@@ -66,9 +74,12 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Each public page gets its own <title>; the signed-in app keeps the main one.
+  useEffect(() => { document.title = ready && !isMarketing(path) ? APP_TITLE : TITLES[path]; }, [path, ready]);
+
   useEffect(() => {
     if (!ready) return;
-    if (window.location.pathname !== "/") window.history.replaceState(null, "", "/");
+    if (!isMarketing(currentPath()) && window.location.pathname !== "/") { window.history.replaceState(null, "", "/"); setPath("/"); }
     api("/auth/me").then(setMe).catch(() => { clearSession(); setReady(false); });
   }, [ready]);
 
@@ -77,6 +88,8 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const go = (p: string) => {
     if (isSheet(page) && !isSheet(p)) setVersion(v => v + 1);
+    // A new page gets fresh data; a sheet opening over the current page (phones) shares the page's requests.
+    if (!(phone && isSheet(p))) newPageView();
     setPage(p);
     if (!(phone && isSheet(p))) window.scrollTo(0, 0);
   };
@@ -91,9 +104,13 @@ export default function App() {
     navigate("/");
   };
 
+  if (isMarketing(path)) {
+    const Page = path === "/features" ? Features : HowItWorks;
+    return <Page path={path} navigate={navigate} signedIn={ready} />;
+  }
   if (!ready) {
     return path === "/"
-      ? <Landing navigate={navigate} />
+      ? <Landing path={path} navigate={navigate} signedIn={false} />
       : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={() => setReady(true)} />;
   }
 

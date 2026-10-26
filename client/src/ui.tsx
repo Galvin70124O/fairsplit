@@ -54,11 +54,12 @@ export function memberColors(members: MemberRow[]): (userId: string) => string {
 export const initials = (name: string) =>
   name.split(" ").filter(w => /^[\p{L}\p{N}]/u.test(w)).map(w => w[0]).join("").slice(0, 2).toUpperCase(); // "Galvin (Demo)" -> "G"
 
-export function Avatar({ name, size = 28, color }: { name: string; size?: number; color?: string }) {
+/** `single` shows one initial, for overlapping stacks where two letters would be clipped. */
+export function Avatar({ name, size = 28, color, single }: { name: string; size?: number; color?: string; single?: boolean }) {
   return (
     <span className="avatar" title={name} aria-hidden="true"
-      style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.38)), ...(color ? { ["--av" as any]: color } : {}) }}>
-      {initials(name)}
+      style={{ width: size, height: size, fontSize: single ? Math.round(size * 0.48) : Math.max(9, Math.round(size * 0.38)), ...(color ? { ["--av" as any]: color } : {}) }}>
+      {single ? initials(name).slice(0, 1) : initials(name)}
     </span>
   );
 }
@@ -66,7 +67,7 @@ export function Avatar({ name, size = 28, color }: { name: string; size?: number
 export function AvatarRow({ people, max = 5, size = 28 }: { people: { name: string; color?: string }[]; max?: number; size?: number }) {
   return (
     <span className="avatar-row" aria-label={people.map(p => p.name).join(", ")} role="img">
-      {people.slice(0, max).map((p, i) => <Avatar key={`${p.name}-${i}`} name={p.name} color={p.color} size={size} />)}
+      {people.slice(0, max).map((p, i) => <Avatar key={`${p.name}-${i}`} name={p.name} color={p.color} size={size} single />)}
       {people.length > max && <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: 11 }}>+{people.length - max}</span>}
     </span>
   );
@@ -95,6 +96,9 @@ export function SplitRing({ slices, size = 120, thickness, label, children }: {
   const r = (size - t) / 2;
   const c = 2 * Math.PI * r;
   const gap = data.length > 1 ? Math.min(3, c / data.length / 4) : 0;
+  // Draws itself in on mount (segments grow from zero), and CSS transitions animate later data changes.
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => { const f = requestAnimationFrame(() => setDrawn(true)); return () => cancelAnimationFrame(f); }, []);
   let offset = 0;
   return (
     <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
@@ -103,8 +107,9 @@ export function SplitRing({ slices, size = 120, thickness, label, children }: {
         const len = (s.value / total) * c;
         const dash = Math.max(0.5, len - gap);
         const el = (
-          <circle key={s.key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={t}
-            strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={-offset - gap / 2} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+          <circle key={s.key} data-seg cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={t}
+            style={{ strokeDasharray: drawn ? `${dash} ${c - dash}` : `0 ${c}`, strokeDashoffset: drawn ? -offset - gap / 2 : 0 }}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`} />
         );
         offset += len;
         return el;
@@ -162,17 +167,58 @@ export function BalancePill({ cents, lg, them }: { cents: number; lg?: boolean; 
 
 export const ErrorText = ({ text }: { text?: string }) => (text ? <p className="error" role="alert">{text}</p> : null);
 
-/** Empty state: a simple line icon, one short kind sentence and, optionally, the action that fixes it. */
-export function Empty({ icon: Icon, title, text, action }: { icon?: typeof Receipt; title?: string; text: string; action?: ReactNode }) {
+/* Small original line illustrations for empty states. Ink lines in --text-3, one warm accent each. */
+const ART = {
+  // A cutting-chai glass: tapered, ridged, half full, with steam.
+  chai: (
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 26h28l-3.4 34a3 3 0 0 1-3 2.7H28.4a3 3 0 0 1-3-2.7L22 26Z" stroke="currentColor" strokeWidth="2" />
+      <path d="M23.6 41h24.8l-1.9 19a2 2 0 0 1-2 1.8H27.5a2 2 0 0 1-2-1.8L23.6 41Z" fill="var(--warn)" fillOpacity=".28" />
+      <path d="M23.6 41h24.8" stroke="var(--warn)" strokeWidth="2" />
+      <path d="M30 29v28M36 29v29M42 29v28" stroke="currentColor" strokeWidth="1.2" strokeOpacity=".45" />
+      <path d="M30 20c-2-3 2-5 0-8M37 20c-2-3 2-5 0-8M44 20c-2-3 2-5 0-8" stroke="currentColor" strokeWidth="1.6" strokeOpacity=".6" />
+    </svg>
+  ),
+  // A spiral notebook with a pencil resting on it.
+  notebook: (
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="16" y="12" width="36" height="48" rx="4" stroke="currentColor" strokeWidth="2" />
+      <path d="M16 20h-3M16 28h-3M16 36h-3M16 44h-3M16 52h-3" stroke="currentColor" strokeWidth="2" />
+      <path d="M24 24h20M24 32h20M24 40h12" stroke="currentColor" strokeWidth="1.5" strokeOpacity=".45" />
+      <path d="M41 58 58 41l4 4-17 17-5.5 1.5L41 58Z" fill="var(--warn)" fillOpacity=".28" stroke="var(--warn)" strokeWidth="1.8" />
+      <path d="M55 44l4 4" stroke="var(--warn)" strokeWidth="1.8" />
+    </svg>
+  ),
+  // A piggy bank with a coin dropping in.
+  piggy: (
+    <svg width="72" height="72" viewBox="0 0 72 72" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="38" cy="12" r="6" fill="var(--warn)" fillOpacity=".3" stroke="var(--warn)" strokeWidth="1.8" />
+      <path d="M38 9.5v5" stroke="var(--warn)" strokeWidth="1.5" />
+      <path d="M18 40c0-10 9-17 21-17 9 0 15 3 18 8h4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4c-1 3-3 5-6 7v6a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-3h-9v3a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-7c-5-3-8-7-8-12Z" stroke="currentColor" strokeWidth="2" />
+      <path d="M32 27h10" stroke="currentColor" strokeWidth="2" />
+      <circle cx="51" cy="35" r="1.4" fill="currentColor" />
+      <path d="M18 38c-3 0-5-2-4-5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M26 31l-2-5 6 2" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  ),
+};
+export type Art = keyof typeof ART;
+
+/** Empty state: a small illustration (or line icon), one short kind sentence and, optionally, the action that fixes it. */
+export function Empty({ icon: Icon, art, title, text, action }: { icon?: typeof Receipt; art?: Art; title?: string; text: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      {Icon && <span className="empty-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.5} /></span>}
+      {art ? <span className="empty-art" aria-hidden="true">{ART[art]}</span>
+        : Icon && <span className="empty-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.5} /></span>}
       {title && <b>{title}</b>}
       <p>{text}</p>
       {action}
     </div>
   );
 }
+
+/** Spinner for buttons in a loading state: put it before the label and set aria-busy on the button. */
+export const Spinner = () => <span className="spinner" aria-hidden="true" />;
 
 export const Skeleton = ({ w = "100%", h = 12, r }: { w?: number | string; h?: number; r?: number }) => (
   <span className="skel" style={{ width: w, height: h, borderRadius: r }} />

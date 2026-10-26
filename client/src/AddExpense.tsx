@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { Check } from "lucide-react";
-import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, memberColor } from "./ui";
+import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, memberColor, Spinner } from "./ui";
 import { useToast } from "./toast";
 import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
@@ -23,6 +23,26 @@ const MODES: { value: SplitMethod; label: string; aria: string }[] = [
   { value: "SHARES", label: "Shares", aria: "Shares" }, { value: "EXACT", label: "Exact", aria: "Exact amounts" },
 ];
 
+// New expenses start in the category you used last, else Food (the list is alphabetical, so the first item was Entertainment).
+const LAST_CATEGORY = "fairsplit_last_category";
+function defaultCategory(cats: { id: string; name: string }[]) {
+  let last: string | null = null;
+  try { last = localStorage.getItem(LAST_CATEGORY); } catch { /* storage unavailable */ }
+  return cats.find(c => c.id === last)?.id ?? cats.find(c => c.name === "Food")?.id ?? cats[0]?.id ?? "";
+}
+type Budget = { categoryId: string; limitCents: number; spentCents: number; category: { name: string } };
+/**
+ * Budget hint for your share, against this category's budget for the month: the same numbers as the Budgets
+ * page. Nothing when the category has no budget. Never shows a negative "left" amount.
+ */
+function budgetNote(b: Budget, share: number) {
+  const remaining = b.limitCents - b.spentCents, name = b.category.name;
+  if (remaining <= 0) return `You're already ${money(-remaining)} over your ${name} budget this month. This adds ${money(share)}.`;
+  if (share > remaining) return `This takes you ${money(share - remaining)} over your ${name} budget.`;
+  return `Your share is ${Math.round((share / remaining) * 100)}% of what's left in your ${name} budget. ${money(remaining - share)} left after this.`;
+}
+const rememberCategory =(id: string) => { try { localStorage.setItem(LAST_CATEGORY, id); } catch { /* storage unavailable */ } };
+
 export default function AddExpense({ go, groupId, select, expenseId, sheet, onClose }: Props) {
   const [cats, setCats] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
@@ -42,12 +62,11 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
   });
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
-  const [afford, setAfford] = useState<any>();
   // Monthly repeat (new expenses only): null = off, otherwise the day of month (1-28).
   const [repeatDay, setRepeatDay] = useState<number | null>(null);
-  // The budget hint only makes sense for people who have set a budget this month.
-  const [hasBudget, setHasBudget] = useState(false);
-  useEffect(() => { api(`/budgets?month=${new Date().toISOString().slice(0, 7)}-01`).then(b => setHasBudget(b.length > 0)).catch(() => setHasBudget(false)); }, []);
+  // This month's budgets (same data as the Budgets page); the hint uses the selected category's one.
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  useEffect(() => { api(`/budgets?month=${new Date().toISOString().slice(0, 7)}-01`).then(setBudgets).catch(() => setBudgets([])); }, []);
   const [loaded, setLoaded] = useState(!expenseId);
   const toast = useToast();
   // When editing, the saved payer/participants/values are applied once that group's members have loaded.
@@ -60,7 +79,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         setCats(c);
         setGroups(g);
         setMe(u);
-        if (!e) return setF(v => ({ ...v, categoryId: c[0]?.id || "", payerId: u.id }));
+        if (!e) return setF(v => ({ ...v, categoryId: defaultCategory(c), payerId: u.id }));
         const method: SplitMethod = e.splitMethod === "CUSTOM" ? "EXACT" : e.splitMethod;
         const vals = editValues(e.splitMethod, e.participants);
         prefill.current = {
@@ -105,12 +124,6 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
     return () => { current = false; };
   }, [f.groupId, me]);
 
-  // Budget affordability hint for the amount entered.
-  useEffect(() => {
-    if (Number(f.amount) > 0)
-      api(`/budgets/affordability?amount=${f.amount}`).then(setAfford).catch(() => setAfford(undefined));
-    else setAfford(undefined);
-  }, [f.amount]);
 
   const isGroup = !!f.groupId;
   // Personal expenses are always yours in full; a mode picked earlier for a group must not leak in.
@@ -129,6 +142,8 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
   };
   // Budgets track your own share, so the hint uses that, not the whole bill.
   const myShare = !me ? 0 : isGroup ? (preview.error ? 0 : shareOf(me.id)) : totalPaise;
+  // Budgets are monthly, so the hint only applies to expenses dated in the current (UTC) month.
+  const budget = f.date.slice(0, 7) === new Date().toISOString().slice(0, 7) ? budgets.find(b => b.categoryId === f.categoryId) : undefined;
   const payerName = members.find(m => m.id === f.payerId)?.name ?? "you";
   const payerShares = !!included[f.payerId];
   const blocker = !me || loadingMembers ? "Loading group members…" : !totalPaise ? "Enter an amount." : preview.error;
@@ -162,6 +177,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
           ...(!expenseId && repeatDay && { repeatMonthly: { dayOfMonth: repeatDay } }),
         }),
       });
+      rememberCategory(f.categoryId);
       toast(expenseId ? "Changes saved" : repeatDay ? `Added ${f.description}. It repeats on day ${repeatDay} each month.` : `Added ${f.description}`);
       // Open the group this expense was saved to, which may differ from the one App last selected.
       if (isGroup) select?.(f.groupId);
@@ -314,16 +330,11 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
           {payerShares ? "." : `. ${payerName} isn't included in the split, so they cover the others in full.`}
         </p>
       )}
-      {afford && hasBudget && myShare > 0 && !expenseId && (
-        <p className="note">
-          Your share is {afford.remainingCents > 0 ? `${Math.round((myShare / afford.remainingCents) * 100)}%` : "more than all"} of your remaining
-          budget this month. {money(afford.remainingCents - myShare)} left after this.
-        </p>
-      )}
+      {budget && myShare > 0 && !expenseId && <p className="note">{budgetNote(budget, myShare)}</p>}
       {!sheet && (
         <div className="actions">
           <ErrorText text={err} />
-          <button data-sound="click" className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+          <button data-sound="click" className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""} aria-busy={saving}>{saving && <Spinner />}{saveLabel}</button>
           <button type="button" data-sound="click" className="btn block" onClick={cancel}>Cancel</button>
         </div>
       )}
@@ -335,7 +346,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
       <Modal open wide title={title} onClose={cancel}
         footer={<>
           <button type="button" data-sound="click" className="btn" onClick={cancel}>Cancel</button>
-          <button type="submit" form="expense-form" data-sound="click" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""}>{saveLabel}</button>
+          <button type="submit" form="expense-form" data-sound="click" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""} aria-busy={saving}>{saving && <Spinner />}{saveLabel}</button>
         </>}>
         <form id="expense-form" className="sheet-form" onSubmit={submit}>
           {fields}
