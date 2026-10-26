@@ -1,4 +1,4 @@
-import {createRoot} from "react-dom/client";import "./styles.css";import App from "./App";import {ToastProvider} from "./toast";import {setDemoToken} from "./api";
+import {createRoot} from "react-dom/client";import "@fontsource-variable/inter";import "@fontsource-variable/bricolage-grotesque";import "./styles.css";import App from "./App";import {ToastProvider} from "./toast";import {setDemoToken} from "./api";
 // The Admin page opens demos as /#demo=<token>. The token moves into this tab's sessionStorage and leaves the URL
 // (a fragment is never sent to the server), so the admin's own tab stays signed in.
 const demo=window.location.hash.match(/^#demo=([^&]+)$/);if(demo){setDemoToken(decodeURIComponent(demo[1]));window.history.replaceState(null,"","/");}
