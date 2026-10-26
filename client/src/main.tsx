@@ -2,5 +2,8 @@ import {createRoot} from "react-dom/client";import "@fontsource-variable/inter";
 // The Admin page opens demos as /#demo=<token>. The token moves into this tab's sessionStorage and leaves the URL
 // (a fragment is never sent to the server), so the admin's own tab stays signed in.
 const demo=window.location.hash.match(/^#demo=([^&]+)$/);if(demo){setDemoToken(decodeURIComponent(demo[1]));window.history.replaceState(null,"","/");}
+// Earlier versions stored the theme under these keys; it now lives in fairsplit_theme_v3. Sounds and the last
+// category stay too. (The old login token is removed in api.ts.)
+try{for(const key of ["fairsplit_theme","fairsplit_theme_v2"])localStorage.removeItem(key);}catch{/* storage unavailable */}
 initFeedback();
 createRoot(document.getElementById("root")!).render(<ToastProvider><App/></ToastProvider>);

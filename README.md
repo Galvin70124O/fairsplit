@@ -15,7 +15,11 @@ Live: https://fairsplit-hw7i.onrender.com
 - **Budgets and forecast:** monthly limits per category, with notifications at 80%. A month-end projection counts recurring bills once and projects only variable spending from your daily pace.
 - **Overview:** what you're owed and what you owe across groups, budget use, a 6-month spending chart, recent expenses and balances by group.
 - **Expenses:** search and filter by group, category and month, edit or delete (payer or group owner only), with paged lists grouped by month.
-- **Profile:** name, UPI ID and password.
+- **Profile:** name, UPI ID and password, plus the Sounds and theme settings.
+- **Look and feel ("Shared Table"):** a warm paper-and-teal design in light and dark themes, receipt-style expense cards, handoff cards for settling up, a phone tab bar with a raised "+", and Add expense as a bottom sheet on phones. The full spec is in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+- **Group insights:** a split ring showing each member's share of the group's spending over the last 3 months, and a fairness level showing who has been fronting the money. Both come from `GET /api/groups/:id/shares`, which totals every expense in the window, including former members.
+- **Sounds:** optional click and confirmation sounds made with the Web Audio API (no audio files), with a light vibration on Android. On by default; turn them off on the Profile page.
+- **Public pages:** the landing page, `/features` and `/how-it-works`. Signed-in users can still open them, with a "Go to app" button.
 - **Demo mode (admins only):** the Admin page launches a complete sample workspace in a new tab, for showing FairSplit to people. Each workspace is isolated, expires after 24 hours and can be reset from its banner.
 
 ## Stack
@@ -31,14 +35,14 @@ On Windows PowerShell, use `npm.cmd` instead of `npm`.
 3. `npm install`, then `npm run db:generate` and `npx prisma migrate deploy`.
 4. Seed: `npm run db:seed`, then optionally `npm run db:demo` for a local demo workspace with six months of realistic data. Rerunning it replaces the previous one.
 5. Optional: set `ADMIN_EMAILS` in `.env` to your email to see the Admin page, which can launch per-session demo workspaces.
-6. `npm run dev`. The client runs on http://localhost:5173 and the API on http://localhost:4000/health.
+6. `npm run dev`. The client runs on http://localhost:5173 and the API on http://localhost:4000/health. Vite proxies `/api` to the API, so the login cookie works in dev as it does in production.
 
 Local demo logins after `npm run db:demo` (password `password123`): `galvin@example.com` (in every group), plus `arjun`, `priya`, `rahul`, `sneha`, `charan` and `harish` `@example.com`. On the live site there are no shared demo logins: an admin launches a fresh workspace from the Admin page instead. Demo UPI IDs end in `@fairsplit`, which isn't a real bank handle, so no real payment can be made to them.
 
 ## Tests
 
 - `npm test`: unit tests for split maths, balances, settlement suggestions, the forecast, invite codes, rate limiting and error responses.
-- `npm run test:api`: API integration tests (auth, expense permissions, settlement rules, group management, recurring-bill idempotency, security headers). They need a **disposable** Postgres in `TEST_DATABASE_URL`:
+- `npm run test:api`: API integration tests (cookie sessions and CSRF checks, demo tokens, expense permissions, settlement rules, group management and shares, recurring-bill idempotency, security headers). They need a **disposable** Postgres in `TEST_DATABASE_URL`:
 
   ```sh
   TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/fairsplit_test npx prisma migrate deploy   # with DATABASE_URL set to the same test URL
