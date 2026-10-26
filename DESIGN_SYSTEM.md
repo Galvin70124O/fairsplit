@@ -109,6 +109,7 @@ The logo's split circle grown into a donut: one segment per member, 2-3px surfac
 - Budgets: spending by category.
 
 ### Receipt card (`Receipt.tsx`)
+On the group page receipts are `collapsible`: one compact row (category icon, title, payer avatar + date, amount, "Your share ₹x" / "Yours" on phones, chevron). The row is a single button (`aria-expanded`); tap, Enter or Space unfolds the tear line and split lines with a `grid-template-rows` height animation, and the hidden part is `inert` while closed. The ⋯ menu sits beside the button. Elsewhere receipts are always open.
 Title row: category icon tile, description, payer avatar + "Rahul paid · 17 Oct", amount right-aligned in Bricolage, ⋯ menu. Then a dashed tear line with half-circle bites cut into both card edges (`.perf`), then the split lines: avatar, name ("You" first and bold, "· paid" for the payer), amount. More than 4 people collapse behind "+N more". The footer names the split method and toggles the ring view. On Overview, where the API only returns your own share, the lines show "Your share".
 
 ### Handoff card (`Handoff.tsx`)
@@ -118,7 +119,11 @@ Title row: category icon tile, description, payer avatar + "Rahul paid · 17 Oct
 Rubber-stamp status: uppercase, letter-spaced, double-ruled border, tilted −3°. PENDING saffron ink, CONFIRMED green, REJECTED clay.
 
 ### Fairness meter (`Fairness.tsx`)
-A slim gradient track (clay tint → saffron tint → green tint) with a teal knob, on the group header. Evenness = 1 − (money fronted beyond people's own shares ÷ total spent) over the same window (from `/shares`). A verdict ("Very even", "Fairly even", "A bit lopsided", "Lopsided"), who has fronted the most, and a caption with the expense count and start date. Display only; it never feeds balances.
+A spirit level on the group header. One measure drives everything: the largest overpayment (what the person who has fronted the most paid beyond their own share) as a share of the group's spending, scaled by the most that's possible ((n−1)/n, when one person paid for everything). 0 = perfectly even.
+- The bubble rests on the centre mark when the group is even and drifts toward the end labelled with that person's name (the other end reads "Everyone else"), as far as the measure says.
+- Verdict from the same measure: under 10% "Very even", under 25% "Fairly even", under 50% "A bit lopsided", else "Lopsided".
+- The sentence states the amount and its share of spending ("Arjun has paid ₹6,057.86 more than their share, 4% of the group's spending"), prefixed "Close to even." when very even.
+- Data from `GET /api/groups/:id/shares?months=3`, current members only. Display only; it never feeds balances.
 
 ---
 
@@ -129,7 +134,8 @@ A slim gradient track (clay tint → saffron tint → green tint) with a teal kn
 - **Segmented control** (`Segmented`): pill track in `--panel-2`; the selected pill is white with a 1px ring. `role="radiogroup"`, arrow keys/Home/End move and select. Used for Equal / % / Shares / Exact and UPI / Cash.
 - **Tabs** (`Tabs`, `TabPanel`): text tabs with a 3px teal underline and optional count bubble (saffron when you have something to do). WAI-ARIA tabs with roving tabindex and arrow keys.
 - **Pills** (`BalancePill`): "You get ₹x" green, "You owe ₹x" clay, "Settled" stone; `them` variant says "Gets back / Owes".
-- **Avatars**: initials on a 20% tint of the member colour with a 1.5px ring of the same colour; overlapping rows get a 2px card-coloured outline.
+- **Avatars**: overlapping stacks (`AvatarRow`) show one initial per avatar with a 6px overlap, so no letter is ever clipped; single avatars show up to two initials. Overview and Expenses colour payer avatars with the same member colours as the group page (from the `/groups` data those pages already load).
+- **Avatar details**: initials on a 20% tint of the member colour with a 1.5px ring of the same colour; overlapping rows get a 2px card-coloured outline.
 - **Participant chips** (Add expense): avatar + first name + tick, `aria-pressed`. Excluded people go grey.
 - **Menus**: 12px radius, float shadow, 36px items. Focus moves to the first item on open, arrows/Home/End move, Esc closes and returns focus, Tab closes.
 - **Modal / bottom sheet** (`Modal`): `--radius-modal` (24px) dialog on desktop; on phones a full-width sheet with 24px top corners, a grabber, slide-up and a sticky footer. Esc, backdrop click, focus trap and focus return. Add/Edit expense uses it on phones (`sheet` prop), over the page you were on.
