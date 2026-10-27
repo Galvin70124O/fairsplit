@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api } from "../api";
-import { ErrorText, LogoMark, Spinner } from "../ui";
+import { ErrorText, LogoMark, Spinner, WakeNote, useSlow } from "../ui";
 import type { PublicPath } from "../App";
 
 export default function Auth({ mode, navigate, done }: { mode: "signin" | "register"; navigate: (p: PublicPath) => void; done: () => Promise<unknown> }) {
@@ -8,6 +8,7 @@ export default function Auth({ mode, navigate, done }: { mode: "signin" | "regis
   const [f, setF] = useState({ name: "", email: "", password: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const slow = useSlow(busy);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -45,6 +46,7 @@ export default function Auth({ mode, navigate, done }: { mode: "signin" | "regis
           </label>
           <ErrorText text={err} />
           <button data-sound="click" className="btn primary block" disabled={busy} aria-busy={busy}>{busy && <Spinner />}{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
+          <WakeNote show={slow} />
         </form>
         <p className="auth-alt">
           {reg ? "Already have an account? " : "New to FairSplit? "}

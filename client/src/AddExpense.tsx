@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./api";
+import { api, expenseSaved } from "./api";
 import { Check } from "lucide-react";
-import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, memberColor, Spinner } from "./ui";
+import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, WakeNote, memberColor, Spinner, useSlow } from "./ui";
 import { useToast } from "./toast";
 import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
@@ -62,6 +62,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
   });
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
+  const slow = useSlow(saving);
   // Monthly repeat (new expenses only): null = off, otherwise the day of month (1-28).
   const [repeatDay, setRepeatDay] = useState<number | null>(null);
   // This month's budgets (same data as the Budgets page); the hint uses the selected category's one.
@@ -178,6 +179,8 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         }),
       });
       rememberCategory(f.categoryId);
+      // Every open page with totals (Overview, the group, Expenses, Budgets) reloads them now that the server has it.
+      expenseSaved();
       toast(expenseId ? "Changes saved" : repeatDay ? `Added ${f.description}. It repeats on day ${repeatDay} each month.` : `Added ${f.description}`);
       // Open the group this expense was saved to, which may differ from the one App last selected.
       if (isGroup) select?.(f.groupId);
@@ -335,6 +338,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         <div className="actions">
           <ErrorText text={err} />
           <button data-sound="click" className="btn primary block" disabled={saving || !!blocker} title={blocker ?? ""} aria-busy={saving}>{saving && <Spinner />}{saveLabel}</button>
+          <WakeNote show={slow} />
           <button type="button" data-sound="click" className="btn block" onClick={cancel}>Cancel</button>
         </div>
       )}
@@ -347,6 +351,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         footer={<>
           <button type="button" data-sound="click" className="btn" onClick={cancel}>Cancel</button>
           <button type="submit" form="expense-form" data-sound="click" className="btn primary" disabled={saving || !!blocker} title={blocker ?? ""} aria-busy={saving}>{saving && <Spinner />}{saveLabel}</button>
+          <WakeNote show={slow} />
         </>}>
         <form id="expense-form" className="sheet-form" onSubmit={submit}>
           {fields}

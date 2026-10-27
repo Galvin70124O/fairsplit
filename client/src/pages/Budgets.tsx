@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
-import { CategoryIcon, Empty, ErrorText, Modal, PageHead, RingWithLegend, SkeletonCards, memberColor, money } from "../ui";
+import { CategoryIcon, Empty, ErrorText, Modal, PageHead, RingWithLegend, SkeletonCards, memberColor, money, useOnExpenseSaved } from "../ui";
 import { useToast } from "../toast";
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
@@ -20,6 +20,7 @@ export default function Budgets() {
 
   const load = () => api(`/budgets?month=${month}-01`).then(setB).catch(e => setErr(e.message));
   useEffect(() => { setB(undefined); load(); }, [month]);
+  useOnExpenseSaved(load);
   useEffect(() => { api("/categories").then(setCats).catch(e => setErr(e.message)); }, []);
 
   const label = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });

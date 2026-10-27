@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { SearchX } from "lucide-react";
 import ReceiptCard from "../Receipt";
-import { Empty, ErrorText, MonthLabel, PageHead, SkeletonCards, User, byMonth, money, Spinner, memberColors } from "../ui";
+import { Empty, ErrorText, MonthLabel, PageHead, SkeletonCards, User, byMonth, money, Spinner, memberColors, useOnExpenseSaved } from "../ui";
 
 const PAGE = 15;
 
@@ -39,6 +39,7 @@ export default function Expenses({ me, go, onEdit }: { me?: User; go: (p: string
     catch (e: any) { setErr(e.message); }
     finally { setMore(false); }
   }
+  useOnExpenseSaved(() => load(x?.length));
   useEffect(() => {
     const t = setTimeout(load, 200);
     return () => clearTimeout(t);

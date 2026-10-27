@@ -3,7 +3,7 @@ import { ArrowLeftRight, Plus } from "lucide-react";
 import { api } from "../api";
 import ReceiptCard from "../Receipt";
 import TrendChart, { Trend } from "../TrendChart";
-import { BalancePill, Empty, ErrorText, Loading, Skeleton, User, money, useCountUp, memberColors } from "../ui";
+import { BalancePill, Empty, ErrorText, Loading, Skeleton, User, money, useCountUp, useOnExpenseSaved, memberColors } from "../ui";
 
 type GroupBalance = { id: string; name: string; members: number; balance: number; colorOf: (userId: string) => string };
 
@@ -28,6 +28,8 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
     return api("/dashboard").then(setD).catch(e => setErr(e.message));
   };
   useEffect(() => { if (me) load(); }, [me?.id]);
+  // Spent this month, balances, budget and the forecast all change with a new or edited expense.
+  useOnExpenseSaved(() => { if (me) load(); });
 
   const owed = (groups ?? []).reduce((a, g) => a + Math.max(0, g.balance), 0);
   const owe = (groups ?? []).reduce((a, g) => a + Math.max(0, -g.balance), 0);

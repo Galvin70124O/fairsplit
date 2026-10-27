@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
-import { AvatarRow, BalancePill, Empty, ErrorText, Modal, PageHead, Skeleton, SplitRing, User, memberColors, orderMembers } from "../ui";
+import { AvatarRow, BalancePill, Empty, ErrorText, Modal, PageHead, Skeleton, SplitRing, User, memberColors, orderMembers, useOnExpenseSaved } from "../ui";
 import { useToast } from "../toast";
 
 export default function Groups({ me, openGroup }: { me?: User; openGroup: (id: string) => void }) {
@@ -16,6 +16,7 @@ export default function Groups({ me, openGroup }: { me?: User; openGroup: (id: s
       .then(pairs => setBalances(Object.fromEntries(pairs))).catch(() => {});
   }).catch(e => setErr(e.message));
   useEffect(() => { if (me) load(); }, [me?.id]);
+  useOnExpenseSaved(() => { if (me) load(); });
 
   return (
     <>

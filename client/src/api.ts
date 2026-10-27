@@ -33,14 +33,28 @@ async function request(path:string,options:RequestInit={}){
 // and on every sign-in, sign-out and demo change, so data is never older than the page or from another account.
 const cache=new Map<string,Promise<any>>();
 export const newPageView=()=>cache.clear();
+// Counts finished writes. A GET that was still waiting when a write finished may have been answered before that
+// write was saved (e.g. the page loading while the server wakes up), so it is asked again, at most twice.
+let writes=0;
+async function freshGet(path:string,options:RequestInit){
+  for(let i=0;;i++){const seen=writes;const r=await request(path,options);if(seen===writes||i===2)return r;}
+}
 export function api(path:string,options:RequestInit={}){
   const method=(options.method??"GET").toUpperCase();
-  if(method!=="GET")return request(path,options).finally(()=>cache.clear());
+  if(method!=="GET")return request(path,options).finally(()=>{writes++;cache.clear();});
   const key=`${demoToken()??"session"} ${path}`;
   let p=cache.get(key);
-  if(!p){p=request(path,options);cache.set(key,p);p.catch(()=>cache.delete(key));}
+  if(!p){p=freshGet(path,options);cache.set(key,p);p.catch(()=>cache.delete(key));}
   return p;
 }
+
+// Pages that show totals (Overview, groups, Expenses, Budgets) reload them whenever an expense is added or edited,
+// whether from the Add expense page or the phone sheet (see useOnExpenseSaved in ui.tsx).
+const saved=new Set<()=>void>();
+/** Runs `fn` after every saved expense until the returned function is called. */
+export const onExpenseSaved=(fn:()=>void)=>{saved.add(fn);return ()=>{saved.delete(fn);};};
+/** Tells every open page that an expense was added or edited, after the server has saved it. */
+export const expenseSaved=()=>{cache.clear();saved.forEach(fn=>fn());};
 
 /** Signs out of whichever session this tab uses; leaving a demo never signs the admin out of other tabs. */
 export async function signOut(){

@@ -3,7 +3,8 @@ import "dotenv/config";import express from "express";import cors from "cors";imp
 export const app=express();
 // One proxy hop (Render) so rate limits see the real client IP; secure headers; small JSON bodies only.
 app.set("trust proxy",1);app.disable("x-powered-by");app.use(helmet());// Cookie sessions: CORS allows credentials from CLIENT_URL only, and every state-changing /api request passes the CSRF check.
-app.use(cors({origin:process.env.CLIENT_URL||"http://localhost:5173",credentials:true}));app.use(express.json({limit:"100kb"}));app.use(cookieParser());app.use("/api",csrf);app.use(syncHint);
+app.use(cors({origin:process.env.CLIENT_URL||"http://localhost:5173",credentials:true}));app.use(express.json({limit:"100kb"}));app.use(cookieParser());app.use("/api",csrf);// API data is per user and changes with every write: never let the browser reuse an old answer.
+app.use("/api",(_q,r,n)=>{r.set("Cache-Control","no-store");n();});app.use(syncHint);
 app.use(["/api/auth/login","/api/auth/register"],authLimiter);
 app.get("/health",(_q,r)=>r.json({ok:true}));app.use("/api/auth",authRouter);app.use("/api/groups",groupsRouter);app.use("/api/expenses",expensesRouter);app.use("/api/budgets",budgetsRouter);app.use("/api/dashboard",dashboardRouter);app.use("/api/settlements",settlementsRouter);app.use("/api/recurring",recurringRouter);app.use("/api/admin",adminRouter);app.use("/api/demo",demoRouter);app.use("/api",metaRouter);app.use(errors);
 // In production (e.g. Render) the same server also serves the built React app from client/dist.

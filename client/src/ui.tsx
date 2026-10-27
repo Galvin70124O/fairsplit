@@ -2,6 +2,7 @@
 import { KeyboardEvent, ReactNode, RefObject, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BedDouble, Bus, Clapperboard, FolderKanban, Receipt, UtensilsCrossed, X, Zap } from "lucide-react";
+import { onExpenseSaved } from "./api";
 
 export type User = { id: string; name: string; email: string; isAdmin?: boolean; isDemo?: boolean; demoExpiresAt?: string | null; upiId?: string | null };
 
@@ -368,6 +369,29 @@ export function useCountUp(target: number, ms = 700) {
   }, [target]);
   return v;
 }
+
+/** Calls the latest `reload` after every added or edited expense, from the Add expense page or the phone sheet. */
+export function useOnExpenseSaved(reload: () => unknown) {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => onExpenseSaved(() => { latest.current(); }), []);
+}
+
+/** True once `busy` has lasted `ms`; the free Render server can take up to a minute to wake up. */
+export function useSlow(busy: boolean, ms = 3000) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(t);
+  }, [busy, ms]);
+  return busy && slow;
+}
+
+/** Shown under a busy button once a request has taken more than ~3 seconds. */
+export const WakeNote = ({ show }: { show: boolean }) =>
+  show ? <p className="wake-note" role="status">Waking up the server, this can take up to a minute…</p> : null;
 
 /** True on phone-width screens (matches the CSS breakpoint). */
 export function usePhone() {

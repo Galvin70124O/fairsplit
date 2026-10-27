@@ -9,7 +9,7 @@ import RecurringBills from "../RecurringBills";
 import { FairnessMeter, Shares, shareSlices } from "../Fairness";
 import {
   Avatar, AvatarRow, BalancePill, Skeleton, Empty, ErrorText, Loading, MonthLabel, Modal, RingWithLegend, Segmented, SkeletonCards, Stamp, TabPanel, Tabs, User,
-  byMonth, memberColors, money, orderMembers, shortDate, Spinner,
+  byMonth, memberColors, money, orderMembers, shortDate, Spinner, useOnExpenseSaved,
 } from "../ui";
 import { useToast } from "../toast";
 import { play } from "../feedback";
@@ -66,6 +66,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
     loadGroup();
     loadMoney();
   }, [id]);
+  useOnExpenseSaved(() => { if (id) { loadGroup(g?.expenses.length); loadMoney(); } });
 
   if (!id) return <Empty icon={ReceiptText} text="No group selected." action={<button className="link" onClick={() => go("groups")}>Back to groups</button>} />;
   if (err) return <ErrorText text={err} />;

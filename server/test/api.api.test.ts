@@ -87,7 +87,7 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       expect(set).toMatch(/HttpOnly/);
       expect(set).toMatch(/SameSite=Lax/);
       expect(set).toMatch(/Path=\//);
-      expect(set).toMatch(/Max-Age=604800/);
+      expect(set).toMatch(/Max-Age=2592000/);
       // The readable hint cookie holds only "1" and is not httpOnly; it carries no secret.
       const hint = ([] as string[]).concat(r.headers["set-cookie"] ?? []).find(c => c.startsWith("fs_signed_in="))!;
       expect(hint).toMatch(/^fs_signed_in=1;/);
@@ -98,7 +98,7 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       const login = await anon.post("/api/auth/login", { email: `member.${run}@test.local`, password: "password123" });
       const set = ([] as string[]).concat(login.headers["set-cookie"] ?? []);
       const age = (name: string) => set.find(c => c.startsWith(`${name}=`))?.match(/Max-Age=(\d+)/)?.[1];
-      expect(age("fs_session")).toBe("604800");
+      expect(age("fs_session")).toBe("2592000");
       expect(age("fs_signed_in")).toBe(age("fs_session"));
       const session = cookieOf(login)!;
       const exp = JSON.parse(Buffer.from(session.split(".")[1], "base64url").toString()).exp * 1000;
@@ -188,6 +188,25 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       expect(r.status).toBe(201);
       expect((await as(users.Member).get(`/api/expenses/${r.body.id}`)).status).toBe(404);
       expect((await as(users.Member).del(`/api/expenses/${r.body.id}`)).status).toBe(403);
+    });
+  });
+
+  describe("overview totals after a save", () => {
+    it("Spent this month, the forecast and recent activity all include a new or edited expense", async () => {
+      const u = await register("Totals");
+      const before = (await as(u).get("/api/dashboard")).body.myShareCents;
+      const trendBefore = (await as(u).get("/api/dashboard/trend")).body.current.spentCents;
+      const r = await as(u).post("/api/expenses", { ...equalExpense("", u, [u], "1"), groupId: null });
+      expect(r.status).toBe(201);
+      const d = await as(u).get("/api/dashboard");
+      expect(d.headers["cache-control"]).toBe("no-store");
+      expect(d.body.myShareCents).toBe(before + 100);
+      expect(d.body.recent.map((e: any) => e.id)).toContain(r.body.id);
+      expect((await as(u).get("/api/dashboard/trend")).body.current.spentCents).toBe(trendBefore + 100);
+      // Edits change the totals too.
+      expect((await as(u).put(`/api/expenses/${r.body.id}`, { ...equalExpense("", u, [u], "2.50"), groupId: null })).status).toBe(200);
+      expect((await as(u).get("/api/dashboard")).body.myShareCents).toBe(before + 250);
+      expect((await as(u).get("/api/dashboard/trend")).body.current.spentCents).toBe(trendBefore + 250);
     });
   });
 
