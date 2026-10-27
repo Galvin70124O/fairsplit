@@ -72,6 +72,9 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
   const toast = useToast();
   // When editing, the saved payer/participants/values are applied once that group's members have loaded.
   const prefill = useRef<Prefill | null>(null);
+  // False once the user has left this page or closed the sheet; a save that finishes later then doesn't move them.
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
 
   // Initial data: categories, my groups, me, and the expense being edited (if any).
   useEffect(() => {
@@ -181,12 +184,15 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
       rememberCategory(f.categoryId);
       // Every open page with totals (Overview, the group, Expenses, Budgets) reloads them now that the server has it.
       expenseSaved();
-      toast(expenseId ? "Changes saved" : repeatDay ? `Added ${f.description}. It repeats on day ${repeatDay} each month.` : `Added ${f.description}`);
+      const message = expenseId ? "Changes saved" : repeatDay ? `Added ${f.description}. It repeats on day ${repeatDay} each month.` : `Added ${f.description}`;
       // Open the group this expense was saved to, which may differ from the one App last selected.
-      if (isGroup) select?.(f.groupId);
-      go(isGroup ? "group" : "expenses");
+      const groupId = f.groupId;
+      const open = () => { if (isGroup) select?.(groupId); go(isGroup ? "group" : "expenses"); };
+      if (here.current) { toast(message); open(); }
+      else toast(message, "success", { label: "View", onClick: open });
     } catch (x: any) {
-      setErr(x.message);
+      // Nobody sees the form's error once they've left it.
+      if (here.current) setErr(x.message); else toast(`Couldn't save ${f.description}: ${x.message}`, "error");
     } finally {
       setSaving(false);
     }

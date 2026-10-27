@@ -565,6 +565,8 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .toast span { flex: 1; min-width: 0; }
 .toast .icon-btn { width: 32px; height: 32px; color: inherit; opacity: .7; }
 .toast .icon-btn:hover { background: transparent; opacity: 1; }
+.toast-action { flex: none; min-height: 32px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.toast-action:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .toast.error { background: var(--neg); color: #fff; }
 .toast.error > svg { color: #fff; }
 :root[data-theme="dark"] .toast.error { color: #1f0b05; }

@@ -67,6 +67,7 @@ Budget-aware expense manager for hostel students (college project).
   - `/dashboard` reads its totals and recent list in one RepeatableRead snapshot. `/api` responses are `Cache-Control: no-store`.
   - After ~3 s of saving or signing in, `WakeNote` (`useSlow` in `ui.tsx`) shows "Waking up the server, this can take up to a minute…" under the disabled button.
   - Login cookie, hint and JWT now last 30 days (were 7).
+  - Leaving Add expense (page or sheet) while a save runs no longer moves you when it finishes: the toast gets a View button (group or Expenses) instead, and a failed save shows as an error toast. Toasts take an optional `{ label, onClick }` action (`toast.tsx`).
   - Tests: `client/src/api.test.ts` (fake fetch) and an API test for the dashboard and trend after an add and an edit. Checked in the browser with the requests slowed to 4 s: desktop page, phone sheet and sign-in.
 - Not started: real OCR for receipts (returns "not configured"), real AI provider (data-based fallback only), group ownership transfer.
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.
