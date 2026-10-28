@@ -63,7 +63,7 @@ CI runs all of the above on every push and pull request to `main`, against a fre
 
 ## Deployment
 
-Set `ADMIN_EMAILS` on Render to the admins' emails. Render runs `render.yaml`: `npm install --include=dev && npx prisma generate && npm run build`, then `npx prisma migrate deploy && npm run start -w server`. The Express server also serves `client/dist`. Set `DATABASE_URL` and `JWT_SECRET` in Render's environment. Never commit `.env`.
+Set `ADMIN_EMAILS` on Render to the admins' emails. Render runs `render.yaml`: `npm install --include=dev && npx prisma generate && npm run build`, then `npx prisma migrate deploy && npm run start -w server`. The Express server also serves `client/dist`. Set `DATABASE_URL` and `JWT_SECRET` in Render's environment. Never commit `.env`. If the service worker ever causes trouble, set `SW_DISABLED=1` on Render: every browser then removes FairSplit's service worker and its caches on its next page load. Remove the variable to turn it back on.
 
 ## Security
 
