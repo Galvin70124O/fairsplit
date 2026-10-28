@@ -14,19 +14,19 @@ describe("rule-based tips", () => {
     const tips = ruleTips(summary());
     expect(tips).toHaveLength(3);
     // ₹6,000 by day 20 of 31 → ₹9,300 pace vs ₹4,000 usual = +133%
-    expect(tips[0]).toBe("Food is 133% above your usual pace: ₹6,000.00 so far against ₹4,000.00 in a typical month. Worth a look before month end.");
+    expect(tips[0]).toBe("Food is 133% above your usual pace: ₹6,000 so far against ₹4,000 in a typical month. Worth a look before month end.");
   });
   it("puts budgets first, then the biggest overspend or what you owe", () => {
     const tips = ruleTips(summary({
       budgets: [{ category: "Food", limitCents: 500000, spentCents: 600000 }, { category: "Entertainment", limitCents: 100000, spentCents: 85000 }],
       balances: { owedToMeCents: 45000, iOweCents: 120000, groups: 2 },
     }));
-    expect(tips[0]).toBe("You're ₹1,000.00 over your Food budget this month. Pausing extra food spends for the next 12 days keeps it from growing.");
-    expect(tips[1]).toBe("You've used 85% of your Entertainment budget with 12 days to go. About ₹12.50 a day keeps you inside it.");
+    expect(tips[0]).toBe("You're ₹1,000 over your Food budget this month. Pausing extra food spends for the next 12 days keeps it from growing.");
+    expect(tips[1]).toBe("You've used 85% of your Entertainment budget with 12 days to go. About ₹13 a day keeps you inside it.");
     expect(tips[2]).toMatch(/^Food is 133% above your usual pace/); // a big spike outranks owing money (73 vs 70)
     const noSpike = ruleTips(summary({ categories: [], balances: { owedToMeCents: 45000, iOweCents: 120000, groups: 2 } }));
-    expect(noSpike[0]).toBe("You owe ₹1,200.00 across your groups. Clearing it from Settle up (UPI takes a minute) keeps the room happy.");
-    expect(noSpike[1]).toBe("Friends owe you ₹450.00. A friendly Remind on Settle up usually does it.");
+    expect(noSpike[0]).toBe("You owe ₹1,200 across your groups. Clearing it from Settle up (UPI takes a minute) keeps the room happy.");
+    expect(noSpike[1]).toBe("Friends owe you ₹450. A friendly Remind on Settle up usually does it.");
   });
   it("always gives 3 tips, even for a brand-new account", () => {
     const tips = ruleTips(summary({ categories: [], totals: { thisMonthCents: 0, avgLast3Cents: 0 }, balances: { owedToMeCents: 0, iOweCents: 0, groups: 0 } }));

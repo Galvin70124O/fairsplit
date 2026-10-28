@@ -1,4 +1,4 @@
-import { formatRupees as rupees } from "../money.js";
+import { formatRupees } from "../money.js";
 import type { Summary } from "./summary.js";
 
 /**
@@ -11,6 +11,8 @@ export type Insights = { tips: string[]; source: "ai" | "rules"; label: string; 
 // ---------- Rule-based tips (always available, no key needed) ----------
 
 const pct = (a: number, b: number) => Math.round(((a - b) / b) * 100);
+/** Whole rupees read better in advice: ₹220, ₹1,250. */
+const rupees = (paise: number) => formatRupees(Math.round(paise / 100) * 100).replace(/\.00$/, "");
 const MIN = 20000; // ₹200: ignore categories too small to matter
 
 /** Up to 3 practical tips from the numbers, most useful first. Always returns exactly 3. */
