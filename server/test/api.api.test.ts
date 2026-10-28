@@ -563,6 +563,90 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("receipt photos", () => {
+    const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("fake jpeg body")]);
+    const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("fake png body")]);
+    const upload = (u: U, id: string, body: Buffer, type = "image/jpeg") =>
+      web(request(app).put(`/api/expenses/${id}/receipt`)).set("Cookie", u.cookie ?? "").set("Content-Type", type).send(body);
+    const view = (u: U, id: string) => as(u).get(`/api/expenses/${id}/receipt`);
+    let g: any, bill: any;
+    beforeAll(async () => {
+      // Owner owns the group; Member pays a bill split with Other. Outsider isn't in the group.
+      g = await groupWith(users.Owner, [users.Member, users.Other], `Receipts ${run}`);
+      bill = (await as(users.Member).post("/api/expenses", equalExpense(g.id, users.Member, [users.Member, users.Other], "240"))).body;
+    });
+
+    it("the payer uploads; the type comes from the bytes, not the name or header", async () => {
+      const r = await upload(users.Member, bill.id, PNG, "image/jpeg");
+      expect(r.status).toBe(201);
+      expect(r.body).toMatchObject({ mimeType: "image/png", size: PNG.length });
+      const got = await view(users.Other, bill.id);
+      expect(got.status).toBe(200);
+      expect(got.headers["content-type"]).toBe("image/png");
+      expect(got.headers["cache-control"]).toBe("no-store");
+      expect(Buffer.compare(got.body, PNG)).toBe(0);
+      // Lists say there is one (size and date only, never the bytes).
+      const listed = (await as(users.Other).get(`/api/groups/${g.id}`)).body.expenses.find((e: any) => e.id === bill.id);
+      expect(listed.receipt).toEqual({ size: PNG.length, createdAt: expect.any(String) });
+      expect((await as(users.Other).get(`/api/expenses/${bill.id}`)).body.receipt.size).toBe(PNG.length);
+    });
+    it("rejects non-images, empty bodies and anything over 400 KB", async () => {
+      const pdf = await upload(users.Member, bill.id, Buffer.from("%PDF-1.7 pretending"), "image/jpeg");
+      expect(pdf.status).toBe(415);
+      expect(pdf.body.error).toBe("That file isn't a JPEG, PNG or WebP photo");
+      expect((await upload(users.Member, bill.id, Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"), "image/svg+xml")).status).toBe(415);
+      expect((await upload(users.Member, bill.id, Buffer.alloc(0))).status).toBe(400);
+      const big = await upload(users.Member, bill.id, Buffer.concat([JPEG, Buffer.alloc(400 * 1024)]));
+      expect(big.status).toBe(413);
+      expect(big.body).toEqual({ error: "Request body is too large" });
+      expect((await view(users.Other, bill.id)).headers["content-type"]).toBe("image/png"); // the earlier photo is untouched
+    });
+    it("only the payer or the group owner can replace or remove it", async () => {
+      expect((await upload(users.Other, bill.id, JPEG)).status).toBe(403); // in the split, but not the payer
+      expect((await upload(users.Outsider, bill.id, JPEG)).status).toBe(403);
+      expect((await as(users.Other).del(`/api/expenses/${bill.id}/receipt`)).status).toBe(403);
+      const replaced = await upload(users.Owner, bill.id, JPEG); // group owner, not in the split
+      expect(replaced.status).toBe(201);
+      expect(replaced.body.mimeType).toBe("image/jpeg");
+      expect(await prisma.receipt.count({ where: { expenseId: bill.id } })).toBe(1); // replaced, not added
+    });
+    it("only people in the split, the payer and the group owner can view it", async () => {
+      const bill2 = (await as(users.Member).post("/api/expenses", equalExpense(g.id, users.Member, [users.Other], "50"))).body; // payer not in the split
+      expect((await upload(users.Member, bill2.id, JPEG)).status).toBe(201);
+      expect((await view(users.Member, bill2.id)).status).toBe(200); // payer
+      expect((await view(users.Other, bill2.id)).status).toBe(200); // in the split
+      expect((await view(users.Owner, bill2.id)).status).toBe(200); // group owner
+      const bill3 = (await as(users.Member).post("/api/expenses", equalExpense(g.id, users.Member, [users.Member], "20"))).body;
+      expect((await upload(users.Member, bill3.id, JPEG)).status).toBe(201);
+      expect((await view(users.Other, bill3.id)).status).toBe(404); // in the group, not in the split
+      expect((await view(users.Outsider, bill3.id)).status).toBe(404);
+      expect((await request(app).get(`/api/expenses/${bill3.id}/receipt`)).status).toBe(401);
+    });
+    it("removing the photo or deleting the expense deletes it", async () => {
+      expect((await as(users.Member).del(`/api/expenses/${bill.id}/receipt`)).status).toBe(204);
+      expect((await view(users.Other, bill.id)).status).toBe(404);
+      expect((await upload(users.Member, bill.id, JPEG)).status).toBe(201);
+      expect((await as(users.Member).del(`/api/expenses/${bill.id}`)).status).toBe(204);
+      expect(await prisma.receipt.count({ where: { expenseId: bill.id } })).toBe(0);
+      // Deleting the whole group removes its expenses' receipts too.
+      const g2 = await groupWith(users.Owner, [], `Receipts del ${run}`);
+      const e = (await as(users.Owner).post("/api/expenses", equalExpense(g2.id, users.Owner, [users.Owner], "10"))).body;
+      expect((await upload(users.Owner, e.id, JPEG)).status).toBe(201);
+      expect((await as(users.Owner).del(`/api/groups/${g2.id}`, { confirmName: g2.name })).status).toBe(204);
+      expect(await prisma.receipt.count({ where: { expenseId: e.id } })).toBe(0);
+    });
+    it("admin stats show the total receipt storage", async () => {
+      const a = await anon.post("/api/auth/login", { email: "api-admin@test.local", password: "password123" });
+      const stats = (await as({ cookie: cookieOf(a), id: "", name: "Admin" }).get("/api/admin/stats")).body;
+      const total = await prisma.receipt.aggregate({ _count: true, _sum: { size: true } });
+      expect(stats.receipts).toEqual({ count: total._count, bytes: total._sum.size ?? 0 });
+      expect(stats.receipts.count).toBeGreaterThan(0);
+    });
+    it("the old not-configured /api/receipts stub is gone", async () => {
+      expect((await as(users.Member).post("/api/receipts")).status).toBe(404);
+    });
+  });
+
   describe("security", () => {
     it("sends secure headers and hides the framework", async () => {
       const r = await request(app).get("/health");

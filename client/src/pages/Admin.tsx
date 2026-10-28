@@ -5,7 +5,10 @@ import { MonitorPlay } from "lucide-react";
 import { Empty, ErrorText, Modal, PageHead, Skeleton, SkeletonRows, shortDate, Spinner } from "../ui";
 import { useToast } from "../toast";
 
-type Stats = { users: number; groups: number; expenses: number; settlements: number; activeDemos: number };
+type Stats = { users: number; groups: number; expenses: number; settlements: number; activeDemos: number; receipts: { count: number; bytes: number } };
+// Neon's free plan has 1 GB of storage in total, and receipt photos are stored in the database.
+const NEON_FREE_BYTES = 1024 ** 3;
+const mb = (bytes: number) => `${(bytes / 1024 ** 2).toFixed(bytes < 10 * 1024 ** 2 ? 1 : 0)} MB`;
 type Demo = { userId: string; name: string; email: string; createdAt: string; expiresAt: string | null; groups: number };
 
 const left = (iso: string | null) => {
@@ -61,6 +64,9 @@ export default function Admin() {
           <div key={k} className="panel stat"><span>{label}</span>{stats ? <strong className="num">{stats[k]}</strong> : <Skeleton w={48} h={28} />}<small>Real accounts only</small></div>
         ))}
       </section>
+      <p className="muted small receipt-storage">
+        Receipt photos: {stats ? <>{stats.receipts.count} using {mb(stats.receipts.bytes)}, {((stats.receipts.bytes / NEON_FREE_BYTES) * 100).toFixed(1)}% of Neon's 1 GB free storage (demo workspaces included)</> : "…"}
+      </p>
 
       <section className="section">
         <div className="section-head"><h2>Active demo workspaces</h2><small>Each is deleted automatically 24 hours after it was created</small></div>

@@ -13,14 +13,16 @@ adminRouter.use(requireAuth, requireAdmin);
 /** Real usage only: demo users and everything they own are excluded. */
 adminRouter.get("/stats", async (_req, res) => {
   const real = { isDemo: false };
-  const [users, groups, expenses, settlements, activeDemos] = await Promise.all([
+  const [users, groups, expenses, settlements, activeDemos, receipts] = await Promise.all([
     prisma.user.count({ where: real }),
     prisma.group.count({ where: { owner: real } }),
     prisma.expense.count({ where: { payer: real } }),
     prisma.settlement.count({ where: { payer: real } }),
     prisma.user.count({ where: { isDemo: true, email: { startsWith: "demo-", endsWith: `@${DEMO_DOMAIN}` }, demoExpiresAt: { gt: new Date() } } }),
+    // Receipt photos live in Postgres, so they count against Neon's 1 GB free storage: all of them, demo ones too.
+    prisma.receipt.aggregate({ _count: true, _sum: { size: true } }),
   ]);
-  res.json({ users, groups, expenses, settlements, activeDemos });
+  res.json({ users, groups, expenses, settlements, activeDemos, receipts: { count: receipts._count, bytes: receipts._sum.size ?? 0 } });
 });
 
 /** Creates a fresh, isolated demo workspace and returns a token that signs in as its main user. */
