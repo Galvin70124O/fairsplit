@@ -4,7 +4,7 @@ Budget-aware expense manager for hostel students (college project).
 ## Stack
 - npm workspaces monorepo: root `package.json` with `client/` and `server/`.
 - Frontend: `client/`, React 18 + TypeScript + Vite, recharts, lucide-react. Dev server on http://localhost:5173.
-- Backend: `server/`, Node.js + Express 4 + TypeScript (ESM), zod validation, JWT + bcryptjs auth. API on http://localhost:4000 (`/health`, routes under `/api`).
+- Backend: `server/`, Node.js + Express 4 + TypeScript (ESM), zod validation, JWT + bcryptjs auth. API on http://localhost:4000 (`/health` and `/api/health`, routes under `/api`).
 - Database: PostgreSQL 16 (via `docker-compose.yml`) with Prisma 6. Schema and seed in `prisma/` at the repo root.
 
 ## Run and test
@@ -69,6 +69,7 @@ Budget-aware expense manager for hostel students (college project).
   - Login cookie, hint and JWT now last 30 days (were 7).
   - Leaving Add expense (page or sheet) while a save runs no longer moves you when it finishes: the toast gets a View button (group or Expenses) instead, and a failed save shows as an error toast. Toasts take an optional `{ label, onClick }` action (`toast.tsx`).
   - Tests: `client/src/api.test.ts` (fake fetch) and an API test for the dashboard and trend after an add and an edit. Checked in the browser with the requests slowed to 4 s: desktop page, phone sheet and sign-in.
+- Done (2026-10-28): `GET /api/health` returns `{ok:true}` for uptime pings: public, no database, registered in `app.ts` before the CSRF and auth middleware. `server/src/app.test.ts` checks it answers 200 signed out with Prisma mocked and no Prisma calls.
 - Not started: real OCR for receipts (returns "not configured"), real AI provider (data-based fallback only), group ownership transfer.
 - Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.
 
