@@ -519,6 +519,81 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("ownership transfer", () => {
+    const transfer = (from: U, groupId: string, to: string, confirmName: string) => as(from).post(`/api/groups/${groupId}/owner`, { userId: to, confirmName });
+
+    it("only the owner can transfer, to a current member, with the exact name", async () => {
+      const g = await groupWith(users.Owner, [users.Member], `Own ${run} a`);
+      const notMine = await transfer(users.Member, g.id, users.Member.id, g.name);
+      expect(notMine.status).toBe(403);
+      expect(notMine.body.error).toBe("Only the group owner can do that");
+      expect((await transfer(users.Outsider, g.id, users.Outsider.id, g.name)).status).toBe(404); // not even a member
+      const outsider = await transfer(users.Owner, g.id, users.Outsider.id, g.name);
+      expect(outsider.status).toBe(400);
+      expect(outsider.body.error).toBe("The new owner must be a current member of this group");
+      expect((await transfer(users.Owner, g.id, "no-such-user", g.name)).status).toBe(400);
+      expect((await transfer(users.Owner, g.id, users.Owner.id, g.name)).status).toBe(400);
+      expect((await transfer(users.Owner, g.id, users.Member.id, "wrong name")).status).toBe(400);
+      expect((await as(users.Owner).get(`/api/groups/${g.id}`)).body.ownerId).toBe(users.Owner.id); // nothing changed
+    });
+
+    it("every owner-only action follows the new owner at once; the old owner stays a member", async () => {
+      const g = await groupWith(users.Owner, [users.Member, users.Other], `Own ${run} b`);
+      const ownersBill = (await as(users.Owner).post("/api/expenses", equalExpense(g.id, users.Owner, [users.Owner, users.Member], "100"))).body;
+      const othersBill = (await as(users.Other).post("/api/expenses", equalExpense(g.id, users.Other, [users.Other, users.Member], "60"))).body;
+      const r = await transfer(users.Owner, g.id, users.Member.id, ` ${g.name} `);
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual({ id: g.id, ownerId: users.Member.id });
+
+      const after = (await as(users.Owner).get(`/api/groups/${g.id}`)).body;
+      expect(after.ownerId).toBe(users.Member.id);
+      expect(Object.fromEntries(after.members.map((m: any) => [m.userId, m.role]))).toEqual({ [users.Owner.id]: "MEMBER", [users.Member.id]: "OWNER", [users.Other.id]: "MEMBER" });
+      const note = await prisma.notification.findFirst({ where: { userId: users.Member.id, message: { contains: `made you the owner of ${g.name}` } } });
+      expect(note?.message).toBe(`Owner made you the owner of ${g.name}. You can now rename it, manage the invite code and members, and edit anyone's expenses there.`);
+
+      // Rename, invite code: new owner yes, old owner no.
+      expect((await as(users.Owner).patch(`/api/groups/${g.id}`, { name: `Own ${run} b2` })).status).toBe(403);
+      expect((await as(users.Member).patch(`/api/groups/${g.id}`, { name: `Own ${run} b2` })).status).toBe(200);
+      expect((await as(users.Owner).post(`/api/groups/${g.id}/invite-code`)).status).toBe(403);
+      expect((await as(users.Member).post(`/api/groups/${g.id}/invite-code`)).status).toBe(200);
+      // Editing someone else's expense: the new owner can, the old owner can't (but still can edit their own).
+      const edit = (e: any) => ({ ...equalExpense(g.id, users.Other, [users.Other, users.Member], "61"), description: e.description });
+      expect((await as(users.Owner).put(`/api/expenses/${othersBill.id}`, edit(othersBill))).status).toBe(403);
+      expect((await as(users.Member).put(`/api/expenses/${othersBill.id}`, edit(othersBill))).status).toBe(200);
+      expect((await as(users.Owner).put(`/api/expenses/${ownersBill.id}`, { ...equalExpense(g.id, users.Owner, [users.Owner, users.Member], "100"), description: ownersBill.description })).status).toBe(200);
+      // Transferring again, removing members and deleting are the new owner's now.
+      expect((await transfer(users.Owner, g.id, users.Owner.id, `Own ${run} b2`)).status).toBe(403);
+      expect((await as(users.Owner).del(`/api/groups/${g.id}/members/${users.Other.id}`)).status).toBe(403);
+      expect((await as(users.Owner).del(`/api/groups/${g.id}`, { confirmName: `Own ${run} b2` })).status).toBe(403);
+      // The new owner can't leave; the old owner can, once settled.
+      expect((await as(users.Member).post(`/api/groups/${g.id}/leave`)).body.error).toBe("The owner can't leave. Transfer ownership to another member first, or delete the group.");
+      expect((await as(users.Owner).post(`/api/groups/${g.id}/leave`)).status).toBe(409); // Member still owes them ₹50
+      expect((await as(users.Member).del(`/api/expenses/${ownersBill.id}`)).status).toBe(204);
+      expect((await as(users.Owner).post(`/api/groups/${g.id}/leave`)).status).toBe(204);
+    });
+
+    it("two racing transfers apply once", async () => {
+      const g = await groupWith(users.Owner, [users.Member, users.Other], `Own ${run} c`);
+      const rs = await Promise.all([transfer(users.Owner, g.id, users.Member.id, g.name), transfer(users.Owner, g.id, users.Other.id, g.name)]);
+      expect(rs.map(r => r.status).sort()).toEqual([200, 409]);
+      const after = (await as(users.Owner).get(`/api/groups/${g.id}`)).body;
+      expect(after.members.filter((m: any) => m.role === "OWNER").map((m: any) => m.userId)).toEqual([after.ownerId]);
+    });
+
+    it("demo workspaces stay sealed: transfers only between members of the same demo group", async () => {
+      const a = await anon.post("/api/auth/login", { email: "api-admin@test.local", password: "password123" });
+      const admin = { cookie: cookieOf(a), id: a.body.user.id, name: "Admin" };
+      const token = (await as(admin).post("/api/admin/demo")).body.token;
+      const demo = as({ token, id: "", name: "demo" });
+      const g = (await demo.get("/api/groups")).body.find((x: any) => x.name === "Room 214");
+      const other = g.members.find((m: any) => m.userId !== g.ownerId).userId;
+      expect((await demo.post(`/api/groups/${g.id}/owner`, { userId: users.Member.id, confirmName: g.name })).status).toBe(400); // a real user isn't a member
+      expect((await transfer(users.Member, g.id, users.Member.id, g.name)).status).toBe(404); // real users can't see it
+      expect((await demo.post(`/api/groups/${g.id}/owner`, { userId: other, confirmName: g.name })).status).toBe(200);
+      expect((await demo.patch(`/api/groups/${g.id}`, { name: "Room 214 renamed" })).status).toBe(403);
+    });
+  });
+
   describe("settle-up reminders", () => {
     let g: any;
     const remind = (from: U, to: U) => as(from).post(`/api/groups/${g.id}/reminders`, { userId: to.id });
