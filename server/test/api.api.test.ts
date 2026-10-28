@@ -563,6 +563,62 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("insights", () => {
+    let me: U, friend: U, g: any;
+    const SECRETS = ["Zephyrine", "Quillon", "zephyrine.", "quillon.", "Secret Society", "Birthday for", "private note"];
+    beforeAll(async () => {
+      me = await register(`Ins${run}`);
+      const fr = await anon.post("/api/auth/register", { name: "Zephyrine Quillon", email: `zephyrine.quillon.${run}@test.local`, password: "password123" });
+      expect(fr.status).toBe(201);
+      friend = { id: fr.body.user.id, cookie: cookieOf(fr), name: "Zephyrine Quillon" };
+      g = await groupWith(me, [friend], `Zephyrine's Secret Society ${run}`);
+      for (const [payer, amount] of [[me, "1800"], [friend, "600"]] as const)
+        { const r = await as(payer).post("/api/expenses", { ...equalExpense(g.id, payer, [me, friend], amount), description: "Birthday for Zephyrine Quillon", notes: "private note about Quillon" }); expect(r.body.error ?? r.status).toBe(201); }
+      // A recurring bill whose description names someone too.
+      const rent = await as(me).post("/api/expenses", { ...equalExpense(g.id, me, [me, friend], "4000", { categoryId: cat.Rent }), description: "Rent to Quillon", repeatMonthly: { dayOfMonth: 5 } });
+      expect(rent.body.error ?? rent.status).toBe(201);
+      await as(me).post("/api/budgets", { categoryId: cat.Food, limit: "1000", month: `${today().slice(0, 7)}-01` });
+    });
+
+    it("the summary holds my numbers only: no one's names, emails, group names or descriptions", async () => {
+      const { buildSummary } = await import("../src/lib/insights/summary.js");
+      const s = await buildSummary(prisma, me.id);
+      const text = JSON.stringify(s);
+      for (const secret of [...SECRETS, me.name, "@", "test.local", g.id, friend.id, me.id]) expect(text).not.toContain(secret);
+      expect(s.categories.find(c => c.category === "Food")?.thisMonthCents).toBe(120000); // ₹900 + ₹300, my shares
+      expect(s.recurring).toEqual([{ category: "Rent", myShareCents: 200000, dayOfMonth: 5 }]);
+      // Galvin-style balance: I paid ₹1,800 + ₹4,000 (shares ₹900 + ₹2,000), friend paid ₹600 (my share ₹300).
+      expect(s.balances).toEqual({ owedToMeCents: 260000, iOweCents: 0, groups: 1 });
+    });
+    it("works with no AI key: three tips labelled Based on your numbers", async () => {
+      const r = await as(me).get("/api/insights");
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ source: "rules", label: "Based on your numbers", refreshesLeft: 5 });
+      expect(r.body.tips).toHaveLength(3);
+      for (const secret of SECRETS) expect(r.body.tips.join(" ")).not.toContain(secret);
+      expect((await request(app).get("/api/insights")).status).toBe(401);
+    });
+    it("falls back to the rules when the AI provider fails", async () => {
+      const saved = { ...process.env };
+      Object.assign(process.env, { AI_PROVIDER: "custom", AI_API_KEY: "test-key", AI_BASE_URL: "http://127.0.0.1:9/v1", AI_MODEL: "nothing-listens-here" });
+      try {
+        const r = await as(friend).post("/api/insights/refresh");
+        expect(r.status).toBe(200);
+        expect(r.body).toMatchObject({ source: "rules", label: "Based on your numbers", refreshesLeft: 4 });
+      } finally { for (const k of ["AI_PROVIDER", "AI_API_KEY", "AI_BASE_URL", "AI_MODEL"]) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+    });
+    it("limits refreshes to 5 a day per user", async () => {
+      for (let i = 4; i >= 0; i--) expect((await as(me).post("/api/insights/refresh")).body.refreshesLeft).toBe(i);
+      const sixth = await as(me).post("/api/insights/refresh");
+      expect(sixth.status).toBe(429);
+      expect(sixth.body.error).toBe("You can refresh tips 5 times a day. Try again tomorrow.");
+      expect((await as(me).get("/api/insights")).status).toBe(200); // cached tips still load
+    });
+    it("the old /api/assistant stub is gone", async () => {
+      expect((await as(me).post("/api/assistant", { question: "hi" })).status).toBe(404);
+    });
+  });
+
   describe("security", () => {
     it("sends secure headers and hides the framework", async () => {
       const r = await request(app).get("/health");
