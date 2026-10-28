@@ -849,3 +849,26 @@ input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
 .boot svg { animation: pulse 1.4s ease-in-out infinite; }
 /* Holds the header's Sign in / Go to app space on /features and /how-it-works until the check answers. */
 .lp-actions-wait { display: inline-block; width: 120px; height: 40px; }
+
+/* Real use (2026-10-29): invite links, reminders, install hint. */
+.menu-pop a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; color: var(--text); font-weight: 500; }
+.menu-pop a svg { color: var(--text-3); }
+.menu-pop a:hover, .menu-pop a:focus-visible { background: var(--panel-2); text-decoration: none; }
+.share-invite .menu-pop { left: 0; right: auto; }
+.auth-next { margin-top: 16px !important; padding: 10px 12px; border-radius: var(--radius); background: var(--pos-bg); color: var(--text) !important; font-size: 13px; }
+.join-card { max-width: 480px; margin: 24px auto 0; padding: 32px 28px; display: grid; justify-items: center; gap: 8px; text-align: center; }
+.join-card h1 { font-size: 28px; line-height: 34px; overflow-wrap: anywhere; }
+.join-mark { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 8px; border-radius: 50%; background: var(--panel-2); border: 1px dashed var(--border-strong); }
+.join-kicker { color: var(--text-2); font-weight: 550; }
+.join-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+.install-hint { display: flex; align-items: center; gap: 12px; margin: 12px 16px 0; padding: 12px 8px 12px 12px; border: 1px solid var(--border); border-radius: var(--radius-card);
+  background: var(--panel); box-shadow: var(--card-shadow); }
+.install-hint .install-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+.install-hint .install-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.install-hint .install-text b { font-weight: 650; line-height: 18px; }
+.install-hint .install-text small { color: var(--text-2); font-size: 12px; line-height: 17px; }
+.install-hint .inline-icon { vertical-align: -2px; }
+@media (max-width: 760px) {
+  .join-card { margin-top: 8px; padding: 28px 20px; }
+  .install-hint + .content { padding-top: 12px; }
+}
