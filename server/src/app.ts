@@ -2,7 +2,8 @@ import "dotenv/config";import express from "express";import cors from "cors";imp
 /** The Express app without listening, so API tests can drive it with supertest. */
 export const app=express();
 // One proxy hop (Render) so rate limits see the real client IP; secure headers; small JSON bodies only.
-app.set("trust proxy",1);app.disable("x-powered-by");app.use(helmet());// Cookie sessions: CORS allows credentials from CLIENT_URL only, and every state-changing /api request passes the CSRF check.
+app.set("trust proxy",1);app.disable("x-powered-by");// CSP: helmet's defaults (same-origin only) plus explicit rules for the web app manifest and the service worker (PWA).
+app.use(helmet({contentSecurityPolicy:{directives:{manifestSrc:["'self'"],workerSrc:["'self'"]}}}));// Cookie sessions: CORS allows credentials from CLIENT_URL only, and every state-changing /api request passes the CSRF check.
 app.use(cors({origin:process.env.CLIENT_URL||"http://localhost:5173",credentials:true}));app.use(express.json({limit:"100kb"}));app.use(cookieParser());// Uptime pings: public, no database, registered before the CSRF and auth checks.
 app.get("/api/health",(_q,r)=>r.json({ok:true}));app.use("/api",csrf);// API data is per user and changes with every write: never let the browser reuse an old answer.
 app.use("/api",(_q,r,n)=>{r.set("Cache-Control","no-store");n();});app.use(syncHint);

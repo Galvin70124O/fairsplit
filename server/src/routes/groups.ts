@@ -6,7 +6,10 @@ groupsRouter.get("/",async(req,res)=>res.json(await prisma.group.findMany({where
 async function withInviteCode<T>(write:(code:string)=>Promise<T>):Promise<T>{for(let i=0;;i++){try{return await write(newInviteCode());}catch(e:any){if(e?.code!=="P2002"||i>=4)throw e;}}}
 groupsRouter.post("/",async(req,res)=>{const d=z.object({name:z.string().trim().min(2).max(100)}).parse(req.body);const g=await withInviteCode(inviteCode=>prisma.group.create({data:{name:d.name,inviteCode,ownerId:req.auth!.userId,members:{create:{userId:req.auth!.userId,role:"OWNER"}}},include:{members:true}}));res.status(201).json(g);});
 // Demo workspaces are sealed: demo users can't join other groups, and demo groups behave as if their codes don't exist.
-groupsRouter.post("/join",async(req,res)=>{const {inviteCode}=z.object({inviteCode:z.string().min(4)}).parse(req.body);const me=await prisma.user.findUnique({where:{id:req.auth!.userId},select:{isDemo:true}});if(me?.isDemo)return res.status(403).json({error:"Demo workspaces can't join other groups"});const g=await prisma.group.findUnique({where:{inviteCode},include:{owner:{select:{isDemo:true}}}});if(!g||g.owner.isDemo)return res.status(404).json({error:"Invite code not found"}); await prisma.groupMember.upsert({where:{groupId_userId:{groupId:g.id,userId:req.auth!.userId}},create:{groupId:g.id,userId:req.auth!.userId},update:{}});res.json(g);});
+async function invited(inviteCode:string,userId:string){const me=await prisma.user.findUnique({where:{id:userId},select:{isDemo:true}});if(me?.isDemo)throw new HttpError(403,"Demo workspaces can't join other groups");const g=await prisma.group.findUnique({where:{inviteCode},include:{owner:{select:{name:true,isDemo:true}},_count:{select:{members:true}}}});if(!g||g.owner.isDemo)throw new HttpError(404,"Invite code not found");return g;}
+groupsRouter.post("/join",async(req,res)=>{const {inviteCode}=z.object({inviteCode:z.string().min(4)}).parse(req.body);const {owner:_o,_count:_c,...g}=await invited(inviteCode,req.auth!.userId); await prisma.groupMember.upsert({where:{groupId_userId:{groupId:g.id,userId:req.auth!.userId}},create:{groupId:g.id,userId:req.auth!.userId},update:{}});res.json(g);});
+// The /join/<code> page: which group a link opens, before joining (read-only, same rules as joining).
+groupsRouter.get("/invite/:code",async(req,res)=>{const g=await invited(req.params.code,req.auth!.userId);res.json({id:g.id,name:g.name,ownerName:g.owner.name,memberCount:g._count.members,member:!!await member(g.id,req.auth!.userId)});});
 // Optional ?take=&skip= pages the included expenses (newest first); _count.expenses is always the full total.
 const page=z.object({take:z.coerce.number().int().min(1).max(100).optional(),skip:z.coerce.number().int().min(0).optional()});
 groupsRouter.get("/:id",async(req,res)=>{const q=page.parse(req.query);if(await member(req.params.id,req.auth!.userId))await materialiseDue(prisma,{groupId:req.params.id});const g=await prisma.group.findUnique({where:{id:req.params.id},include:{_count:{select:{expenses:true}},members:{include:{user:{select:{id:true,name:true,email:true,upiId:true}}}},expenses:{include:{payer:{select:{id:true,name:true}},category:true,participants:{include:{user:{select:{id:true,name:true}}}}},orderBy:[{date:"desc"},{createdAt:"desc"}],...(q.take?{take:q.take,skip:q.skip??0}:{})}}});if(!g||!await member(g.id,req.auth!.userId))return res.status(404).json({error:"Group not found"});res.json(g);});
@@ -30,14 +33,44 @@ groupsRouter.post("/:id/invite-code",async(req,res)=>{const g=await ownedGroup(r
 groupsRouter.delete("/:id",async(req,res)=>{const g=await ownedGroup(req.params.id,req.auth!.userId);const d=z.object({confirmName:z.string()}).parse(req.body??{});if(d.confirmName.trim()!==g.name)return res.status(400).json({error:"Type the group name exactly to confirm"});await prisma.$transaction([prisma.expense.deleteMany({where:{groupId:g.id}}),prisma.recurringExpense.deleteMany({where:{groupId:g.id}}),prisma.group.delete({where:{id:g.id}})]);res.status(204).end();});
 const people={payer:{select:{id:true,name:true}},receiver:{select:{id:true,name:true}}};
 // Balances apply CONFIRMED settlements only; PENDING ones are listed separately until the receiver confirms.
-groupsRouter.get("/:id/settlements",async(req,res)=>{
-  if(!await member(req.params.id,req.auth!.userId))return res.status(404).json({error:"Group not found"});
+async function settleUp(groupId:string){
   const [expenses,settlements]=await Promise.all([
-    prisma.expense.findMany({where:{groupId:req.params.id},include:{participants:true}}),
-    prisma.settlement.findMany({where:{groupId:req.params.id,status:{in:["CONFIRMED","PENDING"]}},include:people,orderBy:{createdAt:"desc"}}),
+    prisma.expense.findMany({where:{groupId},include:{participants:true}}),
+    prisma.settlement.findMany({where:{groupId,status:{in:["CONFIRMED","PENDING"]}},include:people,orderBy:{createdAt:"desc"}}),
   ]);
   const balances=groupBalances(expenses,settlements);
-  res.json({balances,transfers:optimizeSettlements(balances),pending:settlements.filter(s=>s.status==="PENDING")});
+  return {balances,transfers:optimizeSettlements(balances),pending:settlements.filter(s=>s.status==="PENDING")};
+}
+// "Remind" on Settle up: one in-app SETTLEMENT_REMINDER per sender, debtor and group per 24 hours. There's no column
+// for the sender (no schema change), so the message starts with a fixed prefix that identifies sender and group.
+const REMIND_EVERY=24*60*60*1000;
+const reminderPrefix=(from:string,group:string)=>`Reminder from ${from} in ${group}:`;
+const recentReminders=(userIds:string[],prefix:string)=>prisma.notification.findMany({where:{userId:{in:userIds},type:"SETTLEMENT_REMINDER",message:{startsWith:prefix},createdAt:{gte:new Date(Date.now()-REMIND_EVERY)}},orderBy:{createdAt:"asc"},select:{userId:true,createdAt:true}});
+// `reminders`: when I last reminded each person who owes me (within 24 hours), so the page can say "Reminder sent".
+groupsRouter.get("/:id/settlements",async(req,res)=>{
+  const meId=req.auth!.userId;
+  if(!await member(req.params.id,meId))return res.status(404).json({error:"Group not found"});
+  const [s,group,me]=await Promise.all([settleUp(req.params.id),prisma.group.findUnique({where:{id:req.params.id},select:{name:true}}),prisma.user.findUnique({where:{id:meId},select:{name:true}})]);
+  const owing=s.transfers.filter(t=>t.to===meId).map(t=>t.from);
+  const sent=owing.length&&group&&me?await recentReminders(owing,reminderPrefix(me.name,group.name)):[];
+  res.json({...s,reminders:Object.fromEntries(sent.map(n=>[n.userId,n.createdAt]))});
+});
+groupsRouter.post("/:id/reminders",async(req,res)=>{
+  const {userId}=z.object({userId:z.string()}).parse(req.body),meId=req.auth!.userId;
+  const [group,me]=await Promise.all([prisma.group.findUnique({where:{id:req.params.id}}),prisma.user.findUnique({where:{id:meId},select:{name:true}})]);
+  if(!group||!me||!await member(group.id,meId))return res.status(404).json({error:"Group not found"});
+  const t=(await settleUp(group.id)).transfers.find(t=>t.from===userId&&t.to===meId);
+  if(!t)return res.status(400).json({error:"They don't owe you anything in this group"});
+  const prefix=reminderPrefix(me.name,group.name);
+  // The advisory lock makes two quick presses (or two tabs) create one reminder, not two.
+  const result=await prisma.$transaction(async tx=>{
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`remind:${group.id}:${meId}:${userId}`}::text))`;
+    const last=await tx.notification.findFirst({where:{userId,type:"SETTLEMENT_REMINDER",message:{startsWith:prefix},createdAt:{gte:new Date(Date.now()-REMIND_EVERY)}},orderBy:{createdAt:"desc"}});
+    if(last)return {sent:false,sentAt:last.createdAt};
+    const n=await tx.notification.create({data:{userId,type:"SETTLEMENT_REMINDER",message:`${prefix} you owe them ${rupees(t.amountCents)}. Settle up on the group page.`}});
+    return {sent:true,sentAt:n.createdAt};
+  });
+  res.status(result.sent?201:200).json(result);
 });
 groupsRouter.get("/:id/settlements/history",async(req,res)=>{
   if(!await member(req.params.id,req.auth!.userId))return res.status(404).json({error:"Group not found"});
