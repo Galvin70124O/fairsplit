@@ -5,7 +5,7 @@
 export type DeepLink = { kind: "join"; code: string } | { kind: "group"; id: string };
 
 export function parseLink(path: string): DeepLink | undefined {
-  const join = path.match(/^\/join\/([A-Za-z0-9]{4,32})\/?$/);
+  const join = path.match(/^\/join\/([A-Za-z0-9-]{4,40})\/?$/); // e.g. K7QX-M2PA9R; older groups have cuid codes
   if (join) return { kind: "join", code: join[1] };
   const group = path.match(/^\/groups\/([A-Za-z0-9_-]{8,40})\/?$/);
   if (group) return { kind: "group", id: group[1] };

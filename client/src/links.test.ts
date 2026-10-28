@@ -6,6 +6,7 @@ describe("deep links", () => {
   it("reads invite and group links, and nothing else", () => {
     expect(parseLink("/join/AB7KQ9MZP2")).toEqual({ kind: "join", code: "AB7KQ9MZP2" });
     expect(parseLink("/join/AB7KQ9MZP2/")).toEqual({ kind: "join", code: "AB7KQ9MZP2" });
+    expect(parseLink("/join/K7QX-M2PA9R")).toEqual({ kind: "join", code: "K7QX-M2PA9R" }); // codes are shown with a hyphen
     expect(parseLink("/groups/cm2x9abcd0001xyz")).toEqual({ kind: "group", id: "cm2x9abcd0001xyz" });
     for (const p of ["/", "/join/", "/join/a b", "/join/x/../admin", "//evil.example/join/ABCD", "/groups/x", "/signin"]) expect(parseLink(p)).toBeUndefined();
   });
