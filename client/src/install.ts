@@ -34,7 +34,21 @@ export function initInstall() {
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e as InstallEvent; changed(); });
   window.addEventListener("appinstalled", () => { deferred = undefined; dismissHint(); });
   // Never in dev: Vite serves source files and hot updates that must not be cached.
-  if (import.meta.env.PROD && "serviceWorker" in navigator) {
-    window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => { /* the app works without it */ }); });
-  }
+  if (import.meta.env.PROD && "serviceWorker" in navigator) window.addEventListener("load", () => { syncServiceWorker(); });
+}
+
+/**
+ * Registers the worker unless the server's kill switch is on (SW_DISABLED=1 makes GET /api/pwa answer
+ * {serviceWorker:false}); then every FairSplit worker is unregistered and its caches cleared. If the check itself
+ * fails (offline, server waking up), nothing changes. updateViaCache "none": update checks always reach the server.
+ */
+async function syncServiceWorker() {
+  try {
+    const r = await fetch("/api/pwa", { cache: "no-store" });
+    if (!r.ok) return;
+    const { serviceWorker } = await r.json();
+    if (serviceWorker) { await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }); return; }
+    for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
+    for (const key of await caches.keys()) if (key.startsWith("fairsplit-")) await caches.delete(key);
+  } catch { /* the app works without a service worker */ }
 }

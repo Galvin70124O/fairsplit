@@ -2,7 +2,10 @@
 // Caches ONLY static files that hold no user data: the hashed build output (/assets: JS, CSS, fonts) and the icons.
 // Never /api (per-user data, Cache-Control: no-store) and never pages: HTML is always fetched from the network, so a
 // new deploy shows up on the next load, and the session cookie never meets a cache. Offline, pages get offline.html.
-const VERSION = "v1";
+// Replaced with a per-build id by vite.config.ts, so every deploy changes this file: the browser installs the new
+// worker, skipWaiting + clients.claim put it in charge at once, and activate deletes the previous build's cache.
+// The server can replace this whole file with a kill switch (SW_DISABLED=1, server/src/lib/pwa.ts).
+const VERSION = "__BUILD_ID__";
 const CACHE = `fairsplit-static-${VERSION}`;
 // Files the offline page needs, plus the manifest and an icon. Served network-first, so updates still arrive.
 const SHELL = ["/offline.html", "/theme-init.js", "/manifest.webmanifest", "/icons/icon-192.png"];
