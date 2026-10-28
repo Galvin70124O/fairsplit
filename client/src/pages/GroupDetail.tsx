@@ -49,7 +49,8 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
     api(`/groups/${id}/shares?months=3`).then(setShares),
   ]).then(([x]) => x as { transfers: Transfer[]; pending: Payment[] }).catch(e => { setErr(e.message); return undefined; });
   const [more, setMore] = useState(false);
-  const [manage, setManage] = useState<"settings" | { userId: string; name: string }>();
+  // "transfer" opens Group settings at Transfer ownership (from the owner's "Leave group").
+  const [manage, setManage] = useState<"settings" | "transfer" | { userId: string; name: string }>();
   // Expenses are paged (newest first); balances and suggested payments come from /settlements over ALL expenses.
   const loadGroup = (count = PAGE) => api(`/groups/${id}?take=${Math.max(PAGE, count)}`).then(setG).catch(e => setErr(e.message));
   async function showMore() {
@@ -143,9 +144,8 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
             {s ? <BalancePill cents={myBalance} lg /> : null}
             <button data-sound="click" className="btn primary sm" onClick={() => go("add")}><Plus size={16} /> Add expense</button>
             <button data-sound="click" className="btn sm" onClick={openSettle}><ArrowLeftRight size={15} /> Settle up</button>
-            {owner
-              ? <button data-sound="click" className="btn ghost sm" onClick={() => setManage("settings")}><Settings size={15} /> Group settings</button>
-              : <button data-sound="click" className="btn ghost sm" onClick={() => me && setManage({ userId: me.id, name: me.name })}>Leave group</button>}
+            {owner && <button data-sound="click" className="btn ghost sm" onClick={() => setManage("settings")}><Settings size={15} /> Group settings</button>}
+            <button data-sound="click" className="btn ghost sm" onClick={() => me && setManage({ userId: me.id, name: me.name })}>Leave group</button>
           </div>
         </div>
         <div className="hero-side">
@@ -292,9 +292,15 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
         <PayModal transfer={paying} receiverName={nameOf(paying.to)} groupId={id}
           onClose={() => setPaying(undefined)} onPaid={() => { toast(`Marked as paid. Waiting for ${nameOf(paying.to)} to confirm.`); setPaying(undefined); loadMoney(); }} />
       )}
-      {manage === "settings" && <GroupSettings group={g} onClose={() => setManage(undefined)} onChanged={() => loadGroup(g.expenses.length)} onDeleted={() => go("groups")} />}
-      {manage && manage !== "settings" && (
+      {(manage === "settings" || manage === "transfer") && (
+        <GroupSettings group={g} focus={manage === "transfer" ? "transfer" : undefined}
+          others={members.filter((m: any) => m.userId !== me?.id).map((m: any) => ({ userId: m.userId, name: m.user.name }))}
+          onClose={() => setManage(undefined)} onChanged={() => loadGroup(g.expenses.length)} onDeleted={() => go("groups")}
+          onTransferred={to => { setManage(undefined); toast(`${to.name} is now the owner. You're a member, so you can leave once you're settled.`); loadGroup(g.expenses.length); }} />
+      )}
+      {manage && typeof manage === "object" && (
         <MemberExit groupId={id} member={manage} self={manage.userId === me?.id} onClose={() => setManage(undefined)}
+          owner={owner && manage.userId === me?.id ? { alone: members.length === 1, openSettings: f => setManage(f === "transfer" ? "transfer" : "settings") } : undefined}
           onDone={() => { setManage(undefined); if (manage.userId === me?.id) go("groups"); else { loadGroup(g.expenses.length); loadMoney(); } }} />
       )}
     </>
