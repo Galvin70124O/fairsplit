@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Copy, Plus, ReceiptText, Settings } from "lucide-react";
+import { ArrowLeftRight, Copy, Link2, MessageCircle, Plus, ReceiptText, Settings, Share2 } from "lucide-react";
 import { api } from "../api";
 import ReceiptCard from "../Receipt";
 import HandoffCard from "../Handoff";
@@ -9,8 +9,9 @@ import RecurringBills from "../RecurringBills";
 import { FairnessMeter, Shares, shareSlices } from "../Fairness";
 import {
   Avatar, AvatarRow, BalancePill, Skeleton, Empty, ErrorText, Loading, MonthLabel, Modal, RingWithLegend, Segmented, SkeletonCards, Stamp, TabPanel, Tabs, User,
-  byMonth, memberColors, money, orderMembers, shortDate, Spinner, useOnExpenseSaved,
+  byMonth, firstName, memberColors, money, orderMembers, shortDate, Spinner, useDismiss, useOnExpenseSaved, usePhone,
 } from "../ui";
+import { appUrl, inviteMessage, reminderMessage, whatsappUrl } from "../links";
 import { useToast } from "../toast";
 import { play } from "../feedback";
 
@@ -23,12 +24,13 @@ type Payment = {
 };
 type Transfer = { from: string; to: string; amountCents: number };
 type Tab = "expenses" | "balances" | "settle" | "recurring";
+type SettleUp = { balances: Record<string, number>; transfers: Transfer[]; pending: Payment[]; reminders: Record<string, string> };
 
 const methodText = (p: Payment) => (p.method === "CASH" ? "Cash" : p.reference ? `UPI · ${p.reference}` : "UPI");
 
 export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: User; go: (p: string) => void; onEdit: (expenseId: string) => void }) {
   const [g, setG] = useState<any>();
-  const [s, setS] = useState<{ balances: Record<string, number>; transfers: Transfer[]; pending: Payment[] }>();
+  const [s, setS] = useState<SettleUp>();
   const [history, setHistory] = useState<Payment[]>();
   const [shares, setShares] = useState<Shares>();
   const [err, setErr] = useState("");
@@ -98,6 +100,21 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
     finally { setBusy(""); }
   }
 
+  // "Remind": WhatsApp opens from the link itself (no popup blocker); the in-app reminder is at most one per 24 hours.
+  async function remind(t: Transfer) {
+    const first = firstName(userOf(t.from)?.name ?? "them");
+    try {
+      const r = await api(`/groups/${id}/reminders`, { method: "POST", body: JSON.stringify({ userId: t.from }) });
+      setS(cur => cur && { ...cur, reminders: { ...cur.reminders, [t.from]: r.sentAt } });
+      toast(r.sent ? `Reminder sent. ${first} will see it in FairSplit too.` : `Reminder sent. ${first} already has one from you in FairSplit from the last 24 hours.`);
+    } catch (e: any) { toast(e.message, "error"); }
+  }
+  const myUpi = me ? userOf(me.id)?.upiId : undefined;
+  const reminderText = (t: Transfer) => reminderMessage({
+    name: userOf(t.from)?.name ?? "there", amount: money(t.amountCents), group: g.name, link: appUrl(`/groups/${g.id}`),
+    upiId: myUpi && !isDemoUpi(myUpi) ? myUpi : null,
+  });
+
   function copy() {
     navigator.clipboard?.writeText(g.inviteCode).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
   }
@@ -119,6 +136,8 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
             <AvatarRow people={members.map((m: any) => ({ name: m.user.name, color: colorOf(m.userId) }))} size={26} />
             <span>{members.length} member{members.length === 1 ? "" : "s"}</span>
             <span>Invite code <code>{g.inviteCode}</code> <button className="link small" onClick={copy} aria-label="Copy invite code"><Copy size={13} style={{ verticalAlign: -2 }} /> {copied ? "Copied" : "Copy"}</button></span>
+            {/* Demo groups can't be joined, so their invites aren't shared. */}
+            {!me?.isDemo && <ShareInvite name={g.name} code={g.inviteCode} />}
           </div>
           <div className="group-actions">
             {s ? <BalancePill cents={myBalance} lg /> : null}
@@ -206,7 +225,12 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
                       tone={fromMe ? "neg" : toMe ? "pos" : undefined}
                       meta={fromMe
                         ? (receiver?.upiId ? (isDemoUpi(receiver.upiId) ? <span className="warn-text">Demo account: don't send real money.</span> : <>To {receiver.upiId}</>) : <span className="ask-upi">Ask {receiver?.name ?? "them"} to add a UPI ID, or pay in cash.</span>)
-                        : toMe ? `${nameOf(t.from)} will mark it paid, then you confirm.` : "Between the two of them."}>
+                        : toMe ? `${s.reminders?.[t.from] ? `Reminder sent ${sentWhen(s.reminders[t.from])}. ` : ""}${nameOf(t.from)} will mark it paid, then you confirm.` : "Between the two of them."}>
+                      {toMe && (
+                        <a data-sound="click" className="btn sm" href={whatsappUrl(reminderText(t))} target="_blank" rel="noopener noreferrer" onClick={() => remind(t)}>
+                          <MessageCircle size={15} /> {s.reminders?.[t.from] ? "Remind again" : "Remind"}
+                        </a>
+                      )}
                       {fromMe && <>
                         {receiver?.upiId && <UpiPay receiver={{ name: receiver.name, upiId: receiver.upiId }} amountCents={t.amountCents} groupName={g.name} onPaid={() => setPaying(t)} />}
                         <button data-sound="click" className="btn sm" onClick={() => setPaying(t)}>Mark as paid</button>
@@ -274,6 +298,43 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
           onDone={() => { setManage(undefined); if (manage.userId === me?.id) go("groups"); else { loadGroup(g.expenses.length); loadMoney(); } }} />
       )}
     </>
+  );
+}
+
+const sentWhen = (iso: string) => new Date(iso).toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit" });
+
+/** Phones: the native share sheet. Elsewhere (or if it's missing): Share on WhatsApp and Copy link. */
+function ShareInvite({ name, code }: { name: string; code: string }) {
+  const phone = usePhone();
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), ref);
+  const link = appUrl(`/join/${code}`);
+  const text = inviteMessage(name, link);
+  const native = phone && typeof navigator.share === "function";
+
+  async function share() {
+    if (!native) { setOpen(!open); return; }
+    // Cancelling the sheet rejects with AbortError; anything else falls back to the menu.
+    try { await navigator.share({ title: `Join ${name} on FairSplit`, text }); }
+    catch (e: any) { if (e?.name !== "AbortError") setOpen(true); }
+  }
+  function copyLink() {
+    navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => { setCopied(false); setOpen(false); }, 1200); });
+  }
+  return (
+    <span className="menu share-invite" ref={ref}>
+      <button className="link small" onClick={share} aria-haspopup={native ? undefined : "menu"} aria-expanded={native ? undefined : open}>
+        <Share2 size={13} style={{ verticalAlign: -2 }} /> Share invite
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu">
+          <a role="menuitem" href={whatsappUrl(text)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}><MessageCircle size={16} /> Share on WhatsApp</a>
+          <button role="menuitem" onClick={copyLink}><Link2 size={16} /> {copied ? "Link copied" : "Copy link"}</button>
+        </div>
+      )}
+    </span>
   );
 }
 

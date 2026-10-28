@@ -14,6 +14,9 @@ import Budgets from "./pages/Budgets";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
+import JoinGroup from "./pages/Join";
+import InstallHint from "./InstallHint";
+import { parseLink, pendingLink, rememberLink, takeLink } from "./links";
 
 // Desktop top nav.
 const NAV = [
@@ -40,6 +43,10 @@ const readTheme = () => { try { return localStorage.getItem(THEME_KEY) === "dark
 export type PublicPath = "/" | "/signin" | "/register" | "/features" | "/how-it-works";
 const PATHS: PublicPath[] = ["/", "/signin", "/register", "/features", "/how-it-works"];
 const isMarketing = (p: PublicPath) => p === "/features" || p === "/how-it-works";
+// An invite (/join/<code>) or group (/groups/<id>) link is remembered for this tab and opened once signed in.
+// Signed out, it leads to Create account (with a way to sign in instead); signed in, straight to the page.
+const arrived = parseLink(window.location.pathname);
+if (arrived) { rememberLink(arrived); window.history.replaceState(null, "", "/register"); }
 const currentPath = (): PublicPath => {
   const p = window.location.pathname.replace(/\/+$/, "") || "/";
   return PATHS.includes(p as PublicPath) ? (p as PublicPath) : "/";
@@ -60,6 +67,7 @@ export default function App() {
   const [page, setPage] = useState("dashboard");
   const [groupId, setGroupId] = useState("");
   const [editId, setEditId] = useState("");
+  const [joinCode, setJoinCode] = useState("");
   const [dark, setDark] = useState(readTheme);
   const [path, setPath] = useState<PublicPath>(currentPath);
   const phone = usePhone();
@@ -87,6 +95,9 @@ export default function App() {
     if (!mightBeSignedIn()) { setMe(undefined); setSession("out"); return Promise.resolve(); }
     return api("/auth/me").then((u: User) => {
       setMe(u); setSession("in");
+      const link = takeLink();
+      if (link?.kind === "join") { setJoinCode(link.code); go("join"); }
+      else if (link?.kind === "group") openGroup(link.id);
       // Signed in: /signin and /register lead to the app; /features and /how-it-works stay.
       if (!isMarketing(currentPath()) && window.location.pathname !== "/") { window.history.replaceState(null, "", "/"); setPath("/"); }
     }).catch(() => {
@@ -129,16 +140,17 @@ export default function App() {
   if (!ready) {
     return path === "/"
       ? <Landing path={path} navigate={navigate} signedIn={false} />
-      : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={checkSession} />;
+      : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={checkSession} next={pendingLink()} />;
   }
 
   const sheet = phone && isSheet(page);
   const shown = sheet ? under.current : page;
-  const active = shown === "group" ? "groups" : shown === "edit" ? "expenses" : shown;
+  const active = shown === "group" || shown === "join" ? "groups" : shown === "edit" ? "expenses" : shown;
   const closeSheet = () => setPage(under.current);
   const content =
     shown === "dashboard" ? <Dashboard me={me} go={go} openGroup={openGroup} onEdit={editExpense} /> :
     shown === "groups" ? <Groups me={me} openGroup={openGroup} /> :
+    shown === "join" ? <JoinGroup code={joinCode} go={go} openGroup={openGroup} /> :
     shown === "group" ? <GroupDetail id={groupId} me={me} go={go} onEdit={editExpense} /> :
     shown === "expenses" ? <Expenses me={me} go={go} onEdit={editExpense} /> :
     shown === "add" ? <AddExpense go={go} groupId={groupId} select={setGroupId} /> :
@@ -167,6 +179,7 @@ export default function App() {
         </div>
       </header>
 
+      {phone && <InstallHint />}
       <main className="content" key={`${shown}-${version}`}>{content}</main>
       {sheet && (page === "edit"
         ? <AddExpense key={editId} go={go} groupId="" select={setGroupId} expenseId={editId} sheet onClose={closeSheet} />

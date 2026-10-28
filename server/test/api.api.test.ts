@@ -467,11 +467,110 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("invite links (/join/<code>)", () => {
+    const preview = (u: U, code: string) => as(u).get(`/api/groups/invite/${code}`);
+    let demoToken: string;
+    beforeAll(async () => {
+      const a = await anon.post("/api/auth/login", { email: "api-admin@test.local", password: "password123" });
+      const admin = { cookie: cookieOf(a), id: a.body.user.id, name: "Admin" };
+      demoToken = (await as(admin).post("/api/admin/demo")).body.token;
+    });
+
+    it("shows a valid invite's group before joining, then joins it", async () => {
+      const g = await groupWith(users.Owner, [], `Invite ${run}`);
+      const r = await preview(users.Member, g.inviteCode);
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual({ id: g.id, name: `Invite ${run}`, ownerName: "Owner", memberCount: 1, member: false });
+      expect((await as(users.Member).get(`/api/groups/${g.id}`)).status).toBe(404); // previewing doesn't join
+      const joined = await as(users.Member).post("/api/groups/join", { inviteCode: g.inviteCode });
+      expect(joined.status).toBe(200);
+      expect(joined.body).toMatchObject({ id: g.id, name: `Invite ${run}` });
+      expect(joined.body.owner).toBeUndefined();
+      expect((await preview(users.Member, g.inviteCode)).body).toMatchObject({ member: true, memberCount: 2 });
+    });
+    it("is 404 for unknown and regenerated codes, and 401 signed out", async () => {
+      const g = await groupWith(users.Owner, []);
+      expect((await preview(users.Member, "NOPE234567")).status).toBe(404);
+      await as(users.Owner).post(`/api/groups/${g.id}/invite-code`);
+      const old = await preview(users.Member, g.inviteCode);
+      expect(old.status).toBe(404);
+      expect(old.body.error).toBe("Invite code not found");
+      expect((await request(app).get(`/api/groups/invite/${g.inviteCode}`)).status).toBe(401);
+    });
+    it("joining again as a member changes nothing", async () => {
+      const g = await groupWith(users.Owner, [users.Member]);
+      expect((await preview(users.Member, g.inviteCode)).body).toMatchObject({ member: true, memberCount: 2 });
+      expect((await as(users.Member).post("/api/groups/join", { inviteCode: g.inviteCode })).status).toBe(200);
+      expect((await as(users.Owner).post("/api/groups/join", { inviteCode: g.inviteCode })).status).toBe(200);
+      const after = (await as(users.Owner).get(`/api/groups/${g.id}`)).body;
+      expect(after.members).toHaveLength(2);
+      expect(after.members.find((m: any) => m.userId === users.Owner.id).role).toBe("OWNER");
+    });
+    it("keeps demo workspaces sealed: no previews either way", async () => {
+      const real = await groupWith(users.Owner, []);
+      const demo = as({ token: demoToken, id: "", name: "demo" });
+      const r = await demo.get(`/api/groups/invite/${real.inviteCode}`);
+      expect(r.status).toBe(403);
+      expect(r.body.error).toBe("Demo workspaces can't join other groups");
+      const demoGroup = (await demo.get("/api/groups")).body[0];
+      expect((await preview(users.Member, demoGroup.inviteCode)).status).toBe(404);
+      // Even another member of the same demo workspace can't use links: demo users never join.
+      expect((await demo.get(`/api/groups/invite/${demoGroup.inviteCode}`)).status).toBe(403);
+    });
+  });
+
+  describe("settle-up reminders", () => {
+    let g: any;
+    const remind = (from: U, to: U) => as(from).post(`/api/groups/${g.id}/reminders`, { userId: to.id });
+    const inbox = async (u: U) => (await prisma.notification.findMany({ where: { userId: u.id, message: { startsWith: `Reminder from Owner in ${g.name}:` } } }));
+    beforeAll(async () => {
+      g = await groupWith(users.Owner, [users.Member, users.Other], `Remind ${run}`);
+      expect((await as(users.Owner).post("/api/expenses", equalExpense(g.id, users.Owner, [users.Owner, users.Member, users.Other], "900"))).status).toBe(201);
+    });
+
+    it("sends one in-app reminder per person per 24 hours", async () => {
+      const first = await remind(users.Owner, users.Member);
+      expect(first.status).toBe(201);
+      expect(first.body.sent).toBe(true);
+      expect((await inbox(users.Member)).map(n => n.message)).toEqual([`Reminder from Owner in ${g.name}: you owe them ₹300.00. Settle up on the group page.`]);
+      const again = await remind(users.Owner, users.Member);
+      expect(again.status).toBe(200);
+      expect(again.body).toEqual({ sent: false, sentAt: first.body.sentAt });
+      expect(await inbox(users.Member)).toHaveLength(1);
+      // The limit is per person: Other can still be reminded.
+      expect((await remind(users.Owner, users.Other)).body.sent).toBe(true);
+      const st = (await balances(users.Owner, g.id)).reminders;
+      expect(Object.keys(st).sort()).toEqual([users.Member.id, users.Other.id].sort());
+    });
+    it("quick double presses still make only one", async () => {
+      const g2 = await groupWith(users.Member, [users.Owner], `Remind race ${run}`);
+      expect((await as(users.Member).post("/api/expenses", equalExpense(g2.id, users.Member, [users.Member, users.Owner], "100"))).status).toBe(201);
+      const rs = await Promise.all([1, 2, 3].map(() => as(users.Member).post(`/api/groups/${g2.id}/reminders`, { userId: users.Owner.id })));
+      expect(rs.filter(r => r.body.sent).length).toBe(1);
+      expect(await prisma.notification.count({ where: { userId: users.Owner.id, message: { startsWith: `Reminder from Member in ${g2.name}:` } } })).toBe(1);
+    });
+    it("allows another reminder once 24 hours have passed", async () => {
+      await prisma.notification.updateMany({ where: { userId: users.Member.id, message: { startsWith: `Reminder from Owner in ${g.name}:` } }, data: { createdAt: new Date(Date.now() - 24 * 3600e3 - 1000) } });
+      expect((await balances(users.Owner, g.id)).reminders[users.Member.id]).toBeUndefined();
+      expect((await remind(users.Owner, users.Member)).body.sent).toBe(true);
+      expect(await inbox(users.Member)).toHaveLength(2);
+    });
+    it("only reminds people who owe you, in groups you're in", async () => {
+      expect((await remind(users.Member, users.Owner)).status).toBe(400); // Member owes Owner, not the other way round
+      expect((await remind(users.Owner, users.Owner)).status).toBe(400);
+      expect((await remind(users.Outsider, users.Member)).status).toBe(404);
+      expect((await balances(users.Member, g.id)).reminders).toEqual({});
+    });
+  });
+
   describe("security", () => {
     it("sends secure headers and hides the framework", async () => {
       const r = await request(app).get("/health");
       expect(r.headers["x-content-type-options"]).toBe("nosniff");
       expect(r.headers["content-security-policy"]).toMatch(/default-src 'self'/);
+      // The installable app: manifest and service worker are same-origin files.
+      expect(r.headers["content-security-policy"]).toMatch(/manifest-src 'self'/);
+      expect(r.headers["content-security-policy"]).toMatch(/worker-src 'self'/);
       expect(r.headers["strict-transport-security"]).toBeDefined();
       expect(r.headers["x-powered-by"]).toBeUndefined();
     });

@@ -17,3 +17,34 @@ describe("GET /api/health", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("service-worker kill switch (SW_DISABLED=1)", () => {
+  it("serves the real worker and {serviceWorker:true} normally, and the kill worker when switched on", async () => {
+    const { app } = await import("./app.js");
+    const { KILL_WORKER } = await import("./lib/pwa.js");
+    const saved = process.env.SW_DISABLED;
+    try {
+      delete process.env.SW_DISABLED;
+      const on = await request(app).get("/api/pwa");
+      expect(on.body).toEqual({ serviceWorker: true });
+      expect(on.headers["cache-control"]).toBe("no-store");
+      // The real worker comes from client/dist when it has been built (404 otherwise, e.g. in CI before the build).
+      expect((await request(app).get("/sw.js")).text).not.toBe(KILL_WORKER);
+
+      process.env.SW_DISABLED = "1"; // read per request, no restart needed
+      expect((await request(app).get("/api/pwa")).body).toEqual({ serviceWorker: false });
+      const sw = await request(app).get("/sw.js");
+      expect(sw.status).toBe(200);
+      expect(sw.headers["content-type"]).toMatch(/javascript/);
+      expect(sw.headers["cache-control"]).toBe("no-cache");
+      expect(sw.text).toBe(KILL_WORKER);
+      expect(sw.text).toMatch(/skipWaiting/);
+      expect(sw.text).toMatch(/caches\.delete/);
+      expect(sw.text).toMatch(/registration\.unregister/);
+      expect(sw.text).not.toMatch(/addEventListener\("fetch"/); // nothing intercepted while it winds down
+      expect(calls).toEqual([]);
+    } finally {
+      if (saved === undefined) delete process.env.SW_DISABLED; else process.env.SW_DISABLED = saved;
+    }
+  });
+});

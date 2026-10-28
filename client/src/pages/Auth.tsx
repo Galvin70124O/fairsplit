@@ -2,8 +2,10 @@ import { FormEvent, useState } from "react";
 import { api } from "../api";
 import { ErrorText, LogoMark, Spinner, WakeNote, useSlow } from "../ui";
 import type { PublicPath } from "../App";
+import type { DeepLink } from "../links";
 
-export default function Auth({ mode, navigate, done }: { mode: "signin" | "register"; navigate: (p: PublicPath) => void; done: () => Promise<unknown> }) {
+/** `next`: the invite or group link that brought them here; it opens once they're signed in. */
+export default function Auth({ mode, navigate, done, next }: { mode: "signin" | "register"; navigate: (p: PublicPath) => void; done: () => Promise<unknown>; next?: DeepLink }) {
   const reg = mode === "register";
   const [f, setF] = useState({ name: "", email: "", password: "" });
   const [err, setErr] = useState("");
@@ -31,6 +33,13 @@ export default function Auth({ mode, navigate, done }: { mode: "signin" | "regis
         <a className="logo" href="/" onClick={e => { e.preventDefault(); navigate("/"); }}><LogoMark size={28} />FairSplit</a>
         <h1>{reg ? "Pull up a chair" : "Welcome back"}</h1>
         <p>{reg ? "Free for students. Invite your roommates once you're in." : "Sign in with the email you registered with."}</p>
+        {next && (
+          <p className="auth-next" role="note">
+            {next.kind === "join"
+              ? <>You've been invited to a FairSplit group. {reg ? "Create an account" : "Sign in"} and we'll take you straight to it.</>
+              : <>{reg ? "Create an account or sign in" : "Sign in"} to open the group you were sent.</>}
+          </p>
+        )}
         <form className="auth-form" onSubmit={submit}>
           {reg && (
             <label className="field">Name
