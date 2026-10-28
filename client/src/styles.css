@@ -872,3 +872,14 @@ input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
   .join-card { margin-top: 8px; padding: 28px 20px; }
   .install-hint + .content { padding-top: 12px; }
 }
+
+/* Receipt photos (2026-10-29). */
+.receipt-attach .attach-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 6px; }
+.receipt-attach label.btn { cursor: pointer; }
+.receipt-attach label.btn:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.attach-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); }
+.receipt-photo { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: var(--radius); border: 1px solid var(--border); }
+.receipt-photo-btn { width: 32px; height: 32px; color: var(--text-3); }
+.receipt-photo-btn:hover { color: var(--brand); background: var(--panel-2); }
+.receipt-storage { margin: -8px 0 24px; }
+.receipt.collapsible .receipt-top:has(> .receipt-photo-btn) { grid-template-columns: minmax(0, 1fr) auto auto; }

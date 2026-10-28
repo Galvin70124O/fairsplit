@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { api, expenseSaved } from "./api";
-import { Check } from "lucide-react";
-import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, WakeNote, memberColor, Spinner, useSlow } from "./ui";
+import { api, apiImage, blobToDataUrl, expenseSaved } from "./api";
+import { Camera, Check, ImagePlus, X } from "lucide-react";
+import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, WakeNote, memberColor, Spinner, usePhone, useSlow } from "./ui";
+import { compressReceipt } from "./receiptImage";
 import { useToast } from "./toast";
 import { editValues, evenValues, participantValues, previewSplit, SplitMethod, toPaise } from "./split";
 
@@ -70,6 +71,22 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
   useEffect(() => { api(`/budgets?month=${new Date().toISOString().slice(0, 7)}-01`).then(setBudgets).catch(() => setBudgets([])); }, []);
   const [loaded, setLoaded] = useState(!expenseId);
   const toast = useToast();
+  // Receipt photo (one per expense): `photo` is a new one picked here (already shrunk), uploaded after the expense
+  // saves; `hadPhoto` is the saved one when editing; `dropPhoto` removes it on save.
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string }>();
+  const [hadPhoto, setHadPhoto] = useState(false);
+  const [dropPhoto, setDropPhoto] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoErr, setPhotoErr] = useState("");
+  const [savedUrl, setSavedUrl] = useState<string>(); // the saved photo as a thumbnail, when editing
+  const phone = usePhone();
+  async function pickPhoto(file?: File) {
+    if (!file) return;
+    setPhotoBusy(true); setPhotoErr("");
+    try { const blob = await compressReceipt(file); setPhoto({ blob, url: await blobToDataUrl(blob) }); setDropPhoto(false); }
+    catch (x: any) { setPhotoErr(x.message); }
+    finally { setPhotoBusy(false); }
+  }
   // When editing, the saved payer/participants/values are applied once that group's members have loaded.
   const prefill = useRef<Prefill | null>(null);
   // False once the user has left this page or closed the sheet; a save that finishes later then doesn't move them.
@@ -84,6 +101,8 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         setGroups(g);
         setMe(u);
         if (!e) return setF(v => ({ ...v, categoryId: defaultCategory(c), payerId: u.id }));
+        setHadPhoto(!!e.receipt);
+        if (e.receipt) apiImage(`/expenses/${e.id}/receipt`).then(setSavedUrl).catch(() => {});
         const method: SplitMethod = e.splitMethod === "CUSTOM" ? "EXACT" : e.splitMethod;
         const vals = editValues(e.splitMethod, e.participants);
         prefill.current = {
@@ -170,7 +189,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
     try {
       const sent = participantValues(method, rawValues);
       const participants = chosen.map((m, i) => ({ userId: m.id, value: sent[i] }));
-      await api(expenseId ? `/expenses/${expenseId}` : "/expenses", {
+      const saved = await api(expenseId ? `/expenses/${expenseId}` : "/expenses", {
         method: expenseId ? "PUT" : "POST",
         body: JSON.stringify({
           ...f,
@@ -182,13 +201,22 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
         }),
       });
       rememberCategory(f.categoryId);
+      // The photo goes up once the expense exists. A failed upload doesn't undo the save; it says so instead.
+      let photoNote = "";
+      if (canPhoto && (photo || (dropPhoto && hadPhoto))) {
+        try {
+          if (photo) await api(`/expenses/${saved.id}/receipt`, { method: "PUT", body: photo.blob, headers: { "Content-Type": photo.blob.type } });
+          else await api(`/expenses/${saved.id}/receipt`, { method: "DELETE" });
+        } catch (x: any) { photoNote = ` The receipt photo didn't ${photo ? "upload" : "go"}: ${x.message}`; }
+      }
       // Every open page with totals (Overview, the group, Expenses, Budgets) reloads them now that the server has it.
       expenseSaved();
       const message = expenseId ? "Changes saved" : repeatDay ? `Added ${f.description}. It repeats on day ${repeatDay} each month.` : `Added ${f.description}`;
       // Open the group this expense was saved to, which may differ from the one App last selected.
       const groupId = f.groupId;
       const open = () => { if (isGroup) select?.(groupId); go(isGroup ? "group" : "expenses"); };
-      if (here.current) { toast(message); open(); }
+      if (photoNote) toast(message + "." + photoNote, "error", { label: "View", onClick: open });
+      else if (here.current) { toast(message); open(); }
       else toast(message, "success", { label: "View", onClick: open });
     } catch (x: any) {
       // Nobody sees the form's error once they've left it.
@@ -206,6 +234,9 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
     return sheet ? <Modal open title={title} onClose={cancel}>{wait}</Modal> : wait;
   }
 
+  // Only the payer or the group owner can attach or change a receipt (the server checks the same rule).
+  const ownerId = groups.find(g => g.id === f.groupId)?.ownerId;
+  const canPhoto = !!me && (!isGroup || f.payerId === me.id || ownerId === me.id);
   const nameFor = (m: Person) => `${m.name}${m.id === me?.id ? " (you)" : ""}`;
   const status = loadingMembers ? "Loading group members…" : !totalPaise ? "Enter an amount to see each share." : preview.error ?? preview.summary;
   const colorOf = (id: string) => (isGroup ? memberColor(members.findIndex(m => m.id === id)) : "var(--brand)");
@@ -309,6 +340,31 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
           {repeatDay !== null && <span className="hint">This is the first bill. FairSplit adds the next one on day {repeatDay} of each month, split the same way, until you pause or delete it from the group page.</span>}
         </div>
       )}
+      <div className="field full receipt-attach">
+        <span>Receipt photo <span className="hint">(optional)</span></span>
+        {!canPhoto ? <span className="hint">Only {payerName === "you" ? "the payer" : payerName} or the group owner can attach a receipt.</span> : (
+          <div className="attach-row">
+            {photo ? <img className="attach-thumb" src={photo.url} alt="New receipt photo" />
+              : hadPhoto && !dropPhoto ? (savedUrl ? <img className="attach-thumb" src={savedUrl} alt="Saved receipt photo" /> : <span className="hint">Saved photo</span>) : null}
+            {phone ? <>
+              <label className="btn sm"><Camera size={15} /> {photo || (hadPhoto && !dropPhoto) ? "Retake" : "Take photo"}
+                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              <label className="btn sm ghost"><ImagePlus size={15} /> Choose photo
+                <input type="file" accept="image/*" className="sr-only" onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            </> : (
+              <label className="btn sm"><ImagePlus size={15} /> {photo || (hadPhoto && !dropPhoto) ? "Replace receipt" : "Attach receipt"}
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            )}
+            {(photo || (hadPhoto && !dropPhoto)) && (
+              <button type="button" className="btn sm ghost" onClick={() => { setPhoto(undefined); setDropPhoto(true); }}><X size={15} /> Remove</button>
+            )}
+            {photoBusy && <span className="hint"><Spinner /> Shrinking photo…</span>}
+            {photo && <span className="hint">{Math.round(photo.blob.size / 1024)} KB, uploads when you save</span>}
+            {dropPhoto && hadPhoto && !photo && <span className="hint">The saved photo will be removed when you save.</span>}
+          </div>
+        )}
+        <ErrorText text={photoErr} />
+      </div>
       <label className="field full"><span>Notes <span className="hint">(optional)</span></span>
         <textarea value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
       </label>
