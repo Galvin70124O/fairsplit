@@ -11,6 +11,9 @@ Live: https://fairsplit-hw7i.onrender.com
 - **Splitting:** equal, exact amounts, percentages or shares, with any subset of the group and any payer. Every split adds up to the bill exactly. Amounts are integer paise, and a group's balances always sum to zero.
 - **Settling up:** the fewest suggested payments per group. "Pay via UPI" opens a `upi://pay` link on phones or shows a QR code on desktop. The payer marks a payment as paid (UPI or cash), and the receiver confirms or rejects it. Payment history has status badges.
 - **Recurring bills:** tick "Repeats monthly" on rent, mess fees or Wi-Fi. FairSplit adds each month's bill automatically, exactly once, and notifies the group. You can pause, resume or delete a recurring bill from the group page.
+- **Invite links:** "Share invite" on the group page sends `/join/<code>` through the phone's share sheet, or through WhatsApp or a copied link on desktop. The link shows the group name and a Join group button. People who aren't signed in create an account (or sign in) first and come straight back to it.
+- **Reminders:** on Settle up, "Remind" next to anyone who owes you opens WhatsApp with a friendly message (your UPI ID and a link to the group) and also sends them an in-app reminder, at most once per 24 hours per person.
+- **Installable app:** add FairSplit to your home screen and it opens full screen like an app. Phones show a one-time hint (an Install button on Android, the Share → Add to Home Screen steps on iPhone). A small service worker caches only the app's static files, never your data, and shows a "You're offline" page without a connection.
 - **Groups:** random invite codes, which the owner can regenerate. The owner can also rename or delete the group. Members can leave once they're settled up.
 - **Budgets and forecast:** monthly limits per category, with notifications at 80%. A month-end projection counts recurring bills once and projects only variable spending from your daily pace.
 - **Overview:** what you're owed and what you owe across groups, budget use, a 6-month spending chart, recent expenses and balances by group.
@@ -37,12 +40,16 @@ On Windows PowerShell, use `npm.cmd` instead of `npm`.
 5. Optional: set `ADMIN_EMAILS` in `.env` to your email to see the Admin page, which can launch per-session demo workspaces.
 6. `npm run dev`. The client runs on http://localhost:5173 and the API on http://localhost:4000/health. Vite proxies `/api` to the API, so the login cookie works in dev as it does in production.
 
+### Try it on your phone
+
+Your phone and PC must be on the same Wi-Fi. Find the PC's IP address (`ipconfig`, e.g. `192.168.1.20`), then run the server with `CLIENT_URL=http://192.168.1.20:5173` and the client with `npm run dev -w client -- --host`, and open `http://192.168.1.20:5173` on the phone. Set these as environment variables for that terminal only, never in tracked files. Invite links, sharing and WhatsApp reminders all work this way. Installing to the home screen and the offline page need the production build over HTTPS, so try those on the deployed site.
+
 Local demo logins after `npm run db:demo` (password `password123`): `galvin@example.com` (in every group), plus `arjun`, `priya`, `rahul`, `sneha`, `charan` and `harish` `@example.com`. On the live site there are no shared demo logins: an admin launches a fresh workspace from the Admin page instead. Demo UPI IDs end in `@fairsplit`, which isn't a real bank handle, so no real payment can be made to them.
 
 ## Tests
 
-- `npm test`: unit tests for split maths, balances, settlement suggestions, the forecast, invite codes, rate limiting and error responses.
-- `npm run test:api`: API integration tests (cookie sessions and CSRF checks, demo tokens, expense permissions, settlement rules, group management and shares, recurring-bill idempotency, security headers). They need a **disposable** Postgres in `TEST_DATABASE_URL`:
+- `npm test`: unit tests for split maths, balances, settlement suggestions, the forecast, invite codes, invite and reminder messages, rate limiting and error responses.
+- `npm run test:api`: API integration tests (cookie sessions and CSRF checks, demo tokens, expense permissions, settlement rules, group management and shares, invite links, the 24-hour reminder limit, recurring-bill idempotency, security headers). They need a **disposable** Postgres in `TEST_DATABASE_URL`:
 
   ```sh
   TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/fairsplit_test npx prisma migrate deploy   # with DATABASE_URL set to the same test URL
@@ -60,8 +67,8 @@ Set `ADMIN_EMAILS` on Render to the admins' emails. Render runs `render.yaml`: `
 
 ## Security
 
-Passwords are bcrypt-hashed. Login and register are rate-limited (10 attempts per 15 minutes per IP). Responses send helmet's secure headers, request bodies are capped at 100 kB, and error responses never include stack traces or internal details. Every route checks group membership and ownership on the server.
+Passwords are bcrypt-hashed. Login and register are rate-limited (10 attempts per 15 minutes per IP). Responses send helmet's secure headers, request bodies are capped at 100 kB, and error responses never include stack traces or internal details. Every route checks group membership and ownership on the server. The CSP allows the web app manifest and service worker from the app's own origin only. The service worker never caches `/api` responses or pages, so nothing tied to a session is ever stored.
 
-Sign-in uses a session cookie (`fs_session`, a 7-day JWT) that is httpOnly, SameSite=Lax and Secure over HTTPS, so page scripts can't read it. A second cookie, `fs_signed_in=1`, is readable but holds no secret: it only lets the page skip the "who am I?" check for signed-out visitors. Every state-changing API request must carry `X-Requested-With: fairsplit` and come from the app's own origin (or `CLIENT_URL`); otherwise it is refused with 403. CORS allows credentials from `CLIENT_URL` only.
+Sign-in uses a session cookie (`fs_session`, a 30-day JWT) that is httpOnly, SameSite=Lax and Secure over HTTPS, so page scripts can't read it. A second cookie, `fs_signed_in=1`, is readable but holds no secret: it only lets the page skip the "who am I?" check for signed-out visitors. Every state-changing API request must carry `X-Requested-With: fairsplit` and come from the app's own origin (or `CLIENT_URL`); otherwise it is refused with 403. CORS allows credentials from `CLIENT_URL` only.
 
 Demo workspaces opened from the Admin page are the one exception: each runs in its own tab with a Bearer token kept in that tab's sessionStorage. Bearer tokens are accepted for demo users only, and when a request carries one it takes precedence over the cookie, so a demo tab never acts as the admin signed in next to it.
