@@ -3,6 +3,7 @@ import { ArrowLeftRight, Plus } from "lucide-react";
 import { api } from "../api";
 import ReceiptCard from "../Receipt";
 import TrendChart, { Trend } from "../TrendChart";
+import InsightsCard from "../Insights";
 import { BalancePill, Empty, ErrorText, Loading, Skeleton, User, money, useCountUp, useOnExpenseSaved, memberColors } from "../ui";
 
 type GroupBalance = { id: string; name: string; members: number; balance: number; colorOf: (userId: string) => string };
@@ -122,6 +123,7 @@ export default function Dashboard({ me, go, openGroup, onEdit }: { me?: User; go
         </div>
 
         <aside>
+          <InsightsCard />
           <section className="section">
             <div className="section-head"><h2>Your groups</h2><button className="link" onClick={() => go("groups")}>All groups</button></div>
             <div className="panel">

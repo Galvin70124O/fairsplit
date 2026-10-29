@@ -17,6 +17,7 @@ Live: https://fairsplit-hw7i.onrender.com
 - **Receipt photos:** attach one photo per expense (camera on phones, file picker on desktop). It's shrunk in the browser to about 200 KB and stored in the database. Only people in the split, the payer and the group owner can see it.
 - **Groups:** random invite codes, which the owner can regenerate. The owner can also rename or delete the group. Members can leave once they're settled up.
 - **Budgets and forecast:** monthly limits per category, with notifications at 80%. A month-end projection counts recurring bills once and projects only variable spending from your daily pace.
+- **Insights:** three practical tips on Overview from your own numbers (budgets, categories above your usual, what you owe or are owed). They're rule-based by default; set `AI_PROVIDER` and `AI_API_KEY` to have an AI model write them from the same anonymous summary. Cached for 6 hours, with 5 refreshes a day.
 - **Overview:** what you're owed and what you owe across groups, budget use, a 6-month spending chart, recent expenses and balances by group.
 - **Expenses:** search and filter by group, category and month, edit or delete (payer or group owner only), with paged lists grouped by month.
 - **Profile:** name, UPI ID and password, plus the Sounds and theme settings.

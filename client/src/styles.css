@@ -883,3 +883,10 @@ input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
 .receipt-photo-btn:hover { color: var(--brand); background: var(--panel-2); }
 .receipt-storage { margin: -8px 0 24px; }
 .receipt.collapsible .receipt-top:has(> .receipt-photo-btn) { grid-template-columns: minmax(0, 1fr) auto auto; }
+
+/* Insights card on Overview (2026-10-29). */
+.insight-list { list-style: none; margin: 0; padding: 8px 16px 4px; display: grid; }
+.insight-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--border-strong); line-height: 20px; }
+.insight-list li:last-child { border-bottom: 0; }
+.insight-list svg { margin-top: 2px; color: var(--warn); }
+.insight-source { display: flex; align-items: center; gap: 6px; margin: 0; padding: 10px 16px 14px; color: var(--text-3); font-size: 12px; border-top: 1px solid var(--border); }
