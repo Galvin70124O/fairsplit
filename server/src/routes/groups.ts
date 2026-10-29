@@ -26,7 +26,28 @@ async function assertSettled(groupId:string,userId:string,who:"you"|string){
 }
 async function ownedGroup(id:string,userId:string){const g=await prisma.group.findUnique({where:{id}});if(!g||!await member(id,userId))throw new HttpError(404,"Group not found");if(g.ownerId!==userId)throw new HttpError(403,"Only the group owner can do that");return g;}
 groupsRouter.delete("/:id/members/:userId",async(req,res)=>{const g=await ownedGroup(req.params.id,req.auth!.userId);if(req.params.userId===g.ownerId)return res.status(400).json({error:"The owner can't be removed. Delete the group instead."});const m=await prisma.groupMember.findUnique({where:{groupId_userId:{groupId:g.id,userId:req.params.userId}}},);if(!m)return res.status(404).json({error:"That person isn't in this group"});const u=await prisma.user.findUnique({where:{id:req.params.userId},select:{name:true}});await assertSettled(g.id,req.params.userId,u?.name??"They");await prisma.groupMember.delete({where:{groupId_userId:{groupId:g.id,userId:req.params.userId}}});await notify(req.params.userId,`You were removed from ${g.name}.`);res.status(204).end();});
-groupsRouter.post("/:id/leave",async(req,res)=>{const userId=req.auth!.userId;const g=await prisma.group.findUnique({where:{id:req.params.id}});if(!g||!await member(g.id,userId))return res.status(404).json({error:"Group not found"});if(g.ownerId===userId)return res.status(400).json({error:"The owner can't leave. Delete the group instead."});await assertSettled(g.id,userId,"you");await prisma.groupMember.delete({where:{groupId_userId:{groupId:g.id,userId}}});res.status(204).end();});
+groupsRouter.post("/:id/leave",async(req,res)=>{const userId=req.auth!.userId;const g=await prisma.group.findUnique({where:{id:req.params.id}});if(!g||!await member(g.id,userId))return res.status(404).json({error:"Group not found"});if(g.ownerId===userId)return res.status(400).json({error:"The owner can't leave. Transfer ownership to another member first, or delete the group."});await assertSettled(g.id,userId,"you");await prisma.groupMember.delete({where:{groupId_userId:{groupId:g.id,userId}}});res.status(204).end();});
+// Owner-only: hand the group to another current member (confirmed with the exact group name). Every owner check reads
+// Group.ownerId, so rename, invite code, delete, removing members and editing others' expenses follow at once. The old
+// owner stays as a normal member. updateMany on ownerId makes two racing transfers apply only once.
+groupsRouter.post("/:id/owner",async(req,res)=>{
+  const g=await ownedGroup(req.params.id,req.auth!.userId),me=req.auth!.userId;
+  const d=z.object({userId:z.string(),confirmName:z.string()}).parse(req.body);
+  if(d.confirmName.trim()!==g.name)return res.status(400).json({error:"Type the group name exactly to confirm"});
+  if(d.userId===me)return res.status(400).json({error:"You already own this group"});
+  if(!await member(g.id,d.userId))return res.status(400).json({error:"The new owner must be a current member of this group"});
+  const moved=await prisma.$transaction(async tx=>{
+    const r=await tx.group.updateMany({where:{id:g.id,ownerId:me},data:{ownerId:d.userId}});
+    if(!r.count)return false;
+    await tx.groupMember.update({where:{groupId_userId:{groupId:g.id,userId:me}},data:{role:"MEMBER"}});
+    await tx.groupMember.update({where:{groupId_userId:{groupId:g.id,userId:d.userId}},data:{role:"OWNER"}});
+    return true;
+  });
+  if(!moved)return res.status(409).json({error:"Ownership of this group has already changed"});
+  const from=await prisma.user.findUnique({where:{id:me},select:{name:true}});
+  await notify(d.userId,`${from?.name??"The owner"} made you the owner of ${g.name}. You can now rename it, manage the invite code and members, and edit anyone's expenses there.`);
+  res.json({id:g.id,ownerId:d.userId});
+});
 groupsRouter.patch("/:id",async(req,res)=>{const g=await ownedGroup(req.params.id,req.auth!.userId);const d=z.object({name:z.string().trim().min(2).max(100)}).parse(req.body);res.json(await prisma.group.update({where:{id:g.id},data:{name:d.name}}));});
 groupsRouter.post("/:id/invite-code",async(req,res)=>{const g=await ownedGroup(req.params.id,req.auth!.userId);res.json(await withInviteCode(inviteCode=>prisma.group.update({where:{id:g.id},data:{inviteCode},select:{id:true,inviteCode:true}})));});
 // Deleting removes the group's expenses too; Expense.group is SetNull, so otherwise they'd turn into "personal" expenses.
