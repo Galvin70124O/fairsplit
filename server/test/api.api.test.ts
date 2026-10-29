@@ -719,6 +719,9 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
     it("the old not-configured /api/receipts stub is gone", async () => {
       expect((await as(users.Member).post("/api/receipts")).status).toBe(404);
+    });
+  });
+
   describe("insights", () => {
     let me: U, friend: U, g: any;
     const SECRETS = ["Zephyrine", "Quillon", "zephyrine.", "quillon.", "Secret Society", "Birthday for", "private note"];
