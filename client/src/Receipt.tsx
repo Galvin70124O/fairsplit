@@ -1,12 +1,14 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import ExpenseMenu from "./ExpenseMenu";
+import { ReceiptPhotoButton } from "./ReceiptPhoto";
 import { Avatar, CategoryIcon, RingWithLegend, firstName, memberColor, money, shortDate } from "./ui";
 
 export type ReceiptExpense = {
   id: string; description: string; amountCents: number; date: string; notes?: string | null; splitMethod?: string;
   category?: { name: string } | null; payer: { id: string; name: string }; group?: { id?: string; name?: string; ownerId?: string } | null;
   participants: { userId: string; shareCents: number; user?: { id: string; name: string } }[];
+  receipt?: { size: number } | null; // set when it has a receipt photo
 };
 
 const METHOD: Record<string, string> = { EQUAL: "Split equally", EXACT: "Exact amounts", CUSTOM: "Exact amounts", PERCENTAGE: "Split by percentage", SHARES: "Split by shares" };
@@ -105,6 +107,7 @@ export default function ReceiptCard({ expense: e, meId, ownerId, colorOf, showGr
             </span>
             <ChevronDown className="chev" size={16} aria-hidden="true" />
           </button>
+          {e.receipt && <ReceiptPhotoButton expenseId={e.id} title={e.description} />}
           <ExpenseMenu expense={e} meId={meId} ownerId={ownerId} onEdit={onEdit} onDeleted={onDeleted} />
         </div>
         <div className="receipt-body" id={bodyId} {...(open ? {} : { inert: "" })}>
@@ -120,6 +123,7 @@ export default function ReceiptCard({ expense: e, meId, ownerId, colorOf, showGr
         {title}
         <div className="receipt-amount">
           <strong>{money(e.amountCents)}</strong>
+          {e.receipt && <ReceiptPhotoButton expenseId={e.id} title={e.description} />}
           <ExpenseMenu expense={e} meId={meId} ownerId={ownerId} onEdit={onEdit} onDeleted={onDeleted} />
         </div>
       </div>

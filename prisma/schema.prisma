@@ -97,9 +97,21 @@ model Expense {
  category Category @relation(fields:[categoryId],references:[id])
  payer User @relation("Payer",fields:[payerId],references:[id])
  participants ExpenseParticipant[]
+ receipt Receipt?
  @@unique([recurringExpenseId,recurringPeriod])
  @@index([payerId,date])
  @@index([groupId,date])
+}
+// One photo per expense, stored in Postgres (Render's disk is wiped on deploy). Resized in the browser to <= 1280px,
+// ~200 KB; the server caps it at 400 KB and checks the bytes. Deleted with its expense.
+model Receipt {
+ id String @id @default(cuid())
+ expenseId String @unique
+ mimeType String // from the file's bytes: image/jpeg, image/webp or image/png
+ size Int // bytes
+ data Bytes
+ createdAt DateTime @default(now())
+ expense Expense @relation(fields:[expenseId],references:[id],onDelete:Cascade)
 }
 model ExpenseParticipant {
  id String @id @default(cuid())

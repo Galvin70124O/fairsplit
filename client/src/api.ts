@@ -28,6 +28,18 @@ async function request(path:string,options:RequestInit={}){
   return r.status===204?null:r.json();
 }
 
+/**
+ * An image from the API (a receipt photo) as a data: URL, signed in like api(). Not an <img src>, because a demo tab
+ * signs in with a Bearer header an <img> can't send; and data: (not blob:) because that's what the CSP allows.
+ */
+export async function apiImage(path:string){
+  const t=demoToken();
+  const r=await fetch(API+path,{credentials:"include",headers:{"X-Requested-With":"fairsplit",...(t?{Authorization:`Bearer ${t}`}:{})}});
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"Couldn't load the photo");
+  return blobToDataUrl(await r.blob());
+}
+export const blobToDataUrl=(b:Blob)=>new Promise<string>((resolve,reject)=>{const f=new FileReader();f.onload=()=>resolve(f.result as string);f.onerror=()=>reject(new Error("Couldn't read the photo"));f.readAsDataURL(b);});
+
 // GETs are shared for one page view: the page and anything on top of it (e.g. the Add expense sheet on phones)
 // asking for the same path get one request. The cache is cleared on navigation (newPageView), after every write,
 // and on every sign-in, sign-out and demo change, so data is never older than the page or from another account.
