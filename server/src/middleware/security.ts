@@ -1,12 +1,13 @@
 import rateLimit, { MemoryStore, type Options } from "express-rate-limit";
 import type { Request } from "express";
 import { HttpError } from "./errors.js";
+import { wholeNumber } from "../lib/env.js";
 
 /**
  * Login and register: 10 attempts per 15 minutes per IP (AUTH_RATE_LIMIT overrides the count, e.g. in tests).
  * Counted per visitor (visitorKey below).
  */
-export const createAuthLimiter = (limit = Number(process.env.AUTH_RATE_LIMIT) || 10) => rateLimit({
+export const createAuthLimiter = (limit = wholeNumber("AUTH_RATE_LIMIT", 10)) => rateLimit({
   windowMs: 15 * 60 * 1000,
   limit,
   keyGenerator: visitorKey,
@@ -37,9 +38,6 @@ const MANY_DEMOS = "You've opened several demos already. Please wait and try aga
 /** Demo reset: it writes a whole workspace, so only a few per hour per visitor. */
 export const createDemoLimiter = () => demoLimit(5, 60 * 60 * 1000, MANY_DEMOS);
 
-/** A whole number above 0 from the environment; anything else means the default. */
-const positive = (value: string | undefined, fallback: number) => (/^[1-9]\d*$/.test(value ?? "") ? Number(value) : fallback);
-
 /**
  * How many public demos one visitor has started: DEMO_STARTS_PER_HOUR (5, room for hostel friends behind one Wi-Fi)
  * and DEMO_STARTS_PER_DAY (10, so one address can't hold all the slots). The route counts a demo once it is built,
@@ -52,7 +50,7 @@ export function createDemoStarts() {
   return {
     /** Throws 429 when either limit is used up. */
     async check(key: string) {
-      for (const [counter, limit] of [[hour, positive(process.env.DEMO_STARTS_PER_HOUR, 5)], [day, positive(process.env.DEMO_STARTS_PER_DAY, 10)]] as const) {
+      for (const [counter, limit] of [[hour, wholeNumber("DEMO_STARTS_PER_HOUR", 5)], [day, wholeNumber("DEMO_STARTS_PER_DAY", 10)]] as const) {
         const seen = await counter.get(key);
         // get() can return a window that has already ended.
         if (seen?.resetTime && seen.resetTime.getTime() > Date.now() && seen.totalHits >= limit) throw new HttpError(429, MANY_DEMOS);
@@ -68,7 +66,7 @@ export const createRefusedDemoLimiter = () => rateLimit({
   standardHeaders: "draft-7", legacyHeaders: false, message: { error: MANY_DEMOS },
 });
 /** Writes made with a demo token: nobody signed up for it, so it can't be used to fill the database. */
-export const createDemoWriteLimiter = (limit = Number(process.env.DEMO_WRITE_LIMIT) || 100) => demoLimit(
+export const createDemoWriteLimiter = (limit = wholeNumber("DEMO_WRITE_LIMIT", 100)) => demoLimit(
   limit, 15 * 60 * 1000, "That's a lot of changes for a demo. Wait a few minutes.",
   req => ["GET", "HEAD", "OPTIONS"].includes(req.method) || !req.headers.authorization?.startsWith("Bearer "),
 );

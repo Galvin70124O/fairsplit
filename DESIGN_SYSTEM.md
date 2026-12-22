@@ -137,7 +137,7 @@ A spirit level on the group header. One measure drives everything: the largest o
 - **Avatars**: overlapping stacks (`AvatarRow`) show one initial per avatar with a 6px overlap, so no letter is ever clipped; single avatars show up to two initials. Single-initial avatars use a 48% font (e.g. the 20px payer avatar on receipts has a 10px letter). Overview and Expenses colour payer avatars with the same member colours as the group page (from the `/groups` data those pages already load).
 - **Avatar details**: initials on a 20% tint of the member colour with a 1.5px ring of the same colour; overlapping rows get a 2px card-coloured outline.
 - **Participant chips** (Add expense): avatar + first name + tick, `aria-pressed`. Excluded people go grey.
-- **Menus**: 12px radius, float shadow, 36px items. Focus moves to the first item on open, arrows/Home/End move, Esc closes and returns focus, Tab closes.
+- **Menus**: 14px radius (`--radius-float`), float shadow, 36px items. Focus moves to the first item on open, arrows/Home/End move, Esc closes and returns focus, Tab closes.
 - **Modal / bottom sheet** (`Modal`): `--radius-modal` (24px) dialog on desktop; on phones a full-width sheet with 24px top corners, a grabber, slide-up and a sticky footer. Esc, backdrop click, focus trap and focus return. Add/Edit expense uses it on phones (`sheet` prop), over the page you were on.
 - **Toasts**: ink pill (`--inverse-bg`) with a check or alert icon, bottom centre, above the tab bar on phones. Errors are clay.
 - **Skeletons**: `SkeletonCards` (receipt-shaped), `SkeletonRows` (tables), pulsing `--fill`.

@@ -2,13 +2,14 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createRouter } from "../lib/router.js";
 import { signToken } from "../lib/token.js";
+import { wholeNumber } from "../lib/env.js";
 import { HttpError } from "../middleware/errors.js";
 import { createDemoLimiter, createDemoStarts, createRefusedDemoLimiter, visitorKey } from "../middleware/security.js";
 import { buildDemoWorkspace, deleteDemoUsers, workspaceKeyOf, workspaceUsers } from "../lib/demoWorkspace.js";
 
 export const demoRouter = createRouter();
 /** How many demo workspaces may exist at once (DEMO_MAX_ACTIVE; 0 turns the public demo off). */
-const maxActive = () => Number(process.env.DEMO_MAX_ACTIVE || 30);
+const maxActive = () => wholeNumber("DEMO_MAX_ACTIVE", 30, 0);
 const building = new Set<string>();
 // shortcut: per process, fine for one Render instance. Each build holds a database connection, so cap how many wait.
 const MAX_BUILDING = 3;

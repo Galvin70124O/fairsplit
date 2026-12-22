@@ -39,7 +39,7 @@ On Windows PowerShell, use `npm.cmd` instead of `npm`.
 1. Copy `.env.example` to `.env`, set `DATABASE_URL` and a long `JWT_SECRET`.
 2. Start Postgres (`docker compose up -d postgres`) or point `DATABASE_URL` at an existing database.
 3. `npm install`, then `npm run db:generate` and `npx prisma migrate deploy`.
-4. Seed: `npm run db:seed`, then optionally `npm run db:demo` for a local demo workspace with six months of realistic data. Rerunning it replaces the previous one.
+4. Seed: `npm run db:seed` (it creates the expense categories), then optionally `npm run db:demo` for a local demo workspace with six months of realistic data. Rerunning it replaces the previous one. Both create accounts with a public password, so they refuse to run unless `DATABASE_URL` points to `localhost` or `127.0.0.1`.
 5. Optional: set `ADMIN_EMAILS` in `.env` to your email to see the Admin page, which can launch per-session demo workspaces.
 6. `npm run dev`. The client runs on http://localhost:5173 and the API on http://localhost:4000/health. Vite proxies `/api` to the API, so the login cookie works in dev as it does in production.
 
@@ -59,14 +59,14 @@ Local demo logins after `npm run db:demo` (password `password123`): `galvin@exam
   TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/fairsplit_test npm run test:api
   ```
 
-  Without `TEST_DATABASE_URL` they're skipped with a message. They refuse to run if it points at the same database as `DATABASE_URL`, so they can't touch production.
+  Without `TEST_DATABASE_URL` they're skipped with a message. They refuse to run if it points at any `*.neon.tech` host or at the same database as `DATABASE_URL`.
 - `npm run build`: type-checks and builds the server and client.
 
 CI runs all of the above on every push and pull request to `main`, against a fresh postgres:16 service.
 
 ## Deployment
 
-Set `ADMIN_EMAILS` on Render to the admins' emails. Render runs `render.yaml`: `npm install --include=dev && npx prisma generate && npm run build`, then `npx prisma migrate deploy && npm run start -w server`. The Express server also serves `client/dist`. Set `DATABASE_URL` and `JWT_SECRET` in Render's environment. Never commit `.env`. If the service worker ever causes trouble, set `SW_DISABLED=1` on Render: every browser then removes FairSplit's service worker and its caches on its next page load. Remove the variable to turn it back on.
+Set `ADMIN_EMAILS` on Render to the admins' emails. Render runs `render.yaml`: `npm install --include=dev && npx prisma generate && npm run build`, then `npx prisma migrate deploy && npm run start -w server`. The Express server also serves `client/dist`. Set `DATABASE_URL` and `JWT_SECRET` in Render's environment; the server refuses to start in production without a `JWT_SECRET` of its own. Never commit `.env`. If the service worker ever causes trouble, set `SW_DISABLED=1` on Render: every browser then removes FairSplit's service worker and its caches on its next page load. Remove the variable to turn it back on.
 
 ## Security
 

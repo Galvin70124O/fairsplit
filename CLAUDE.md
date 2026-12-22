@@ -4,13 +4,13 @@ Budget-aware expense manager for hostel students (college project). Live at http
 This file holds only what is true now:
 - [README.md](README.md): features, settings and deployment
 - [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md): the look
-- [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are
+- [docs/DECISIONS.md](docs/DECISIONS.md): the reasons
 - [docs/HISTORY.md](docs/HISTORY.md): what was built, and when
 
 ## Stack
 - npm workspaces: `client/` (React 18, TypeScript, Vite, recharts) and `server/` (Express 4, TypeScript ESM, zod, JWT, bcryptjs).
 - PostgreSQL 16 with Prisma 6.
-- Hosting: Render runs one service that serves the API and `client/dist`. The database is on Neon.
+- Hosting: one Render service for the API and `client/dist`, with the database on Neon.
 
 ## Run and test
 - On Windows PowerShell use `npm.cmd` and `npx.cmd`.
@@ -41,16 +41,18 @@ This file holds only what is true now:
 - Months are UTC.
 
 ### Database
-- Never run tests against Neon. The guard only blocks the same host and database as `DATABASE_URL`, so check the URL yourself.
+- Never run tests against Neon. The guard refuses `*.neon.tech` and the `DATABASE_URL` database, but check the URL yourself.
+- `db:seed` and `db:demo` run only against `localhost` or `127.0.0.1`: they create accounts with a public password.
 - Ask before changing the schema.
 
 ### Security
-- Real users sign in with the httpOnly `fs_session` cookie. Never put a login token in localStorage.
+- Real users sign in with the httpOnly `fs_session` cookie. Never put a login token in localStorage. In production the server won't start without its own `JWT_SECRET`.
 - Bearer tokens are for demo users only. Demo tokens fail as cookies and once expired, and `/#demo=` links work only in a tab the site opened.
 - Admins come from `ADMIN_EMAILS`, never demo users. Admin routes answer 404 to everyone else.
 - `/api` writes without a Bearer token need `X-Requested-With: fairsplit` and our own origin (`middleware/csrf.ts`).
 - Create routers with `createRouter()`: Express 4 doesn't catch async errors. Throw `HttpError` for expected failures, and never send internal details.
 - Check membership on the server. Only the payer or the group owner edits an expense or its receipt.
+- Read numeric limits with `wholeNumber()` (`lib/env.ts`): invalid values warn and use the default.
 - Rate limits use `visitorKey()`, not `req.ip`. It trusts `cf-connecting-ip` only on Render. Login and register: 10 tries per 15 minutes.
 - Receipts: 400 KB at most, with the type read from the bytes.
 - Insights use my numbers only: no descriptions, group names or other people's details.
@@ -58,7 +60,7 @@ This file holds only what is true now:
 ### Demo
 - `POST /api/demo` takes no input. Demos last 24 hours.
 - Per visitor: 5 starts an hour (`DEMO_STARTS_PER_HOUR`), 10 a day (`DEMO_STARTS_PER_DAY`), one build at a time, 30 refused tries and 100 writes (`DEMO_WRITE_LIMIT`) per 15 minutes, 5 resets an hour. Only demos that were built count as starts.
-- Overall: 30 active (`DEMO_MAX_ACTIVE`), 3 building at once.
+- Overall: 30 active (`DEMO_MAX_ACTIVE`; 0 turns the demo off), 3 building at once.
 - Demo users can't join groups, upload receipts, or change their password or UPI ID. Real users can't join demo groups.
 
 ### Design
@@ -68,11 +70,11 @@ This file holds only what is true now:
 - Light is the default theme. Check changes at 375 and 1280 px in both themes.
 
 ## Gotchas
-- **Treat `DATABASE_URL` in `.env` as the live Neon database.** `npm run dev` and the seeds use it. Point it at local Postgres before `db:migrate`, `db:seed` or `db:demo`: the seeds create accounts with a public password.
+- **Treat `DATABASE_URL` in `.env` as the live Neon database.** `npm run dev` uses it, and so does `db:migrate`, which has no guard: point it at local Postgres first.
 - **Merging to `main` deploys** and runs migrations on the live database.
 - The GitHub repo is public: never commit secrets or real people's details.
 - A new database has no categories until `db:seed` runs or a demo is built.
-- Rate limits and the insights cache are in memory, so they assume one server and reset on restart.
+- Rate limits and the insights cache are in memory: one server only, and a restart clears them.
 - The Content Security Policy blocks inline scripts and `blob:` images; use files and `data:` URLs.
 - The service worker must never cache `/api` or pages. If it misbehaves, set `SW_DISABLED=1` on Render.
 - Deleting a group must delete its expenses too, or they become personal ones.

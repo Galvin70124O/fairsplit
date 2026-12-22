@@ -10,7 +10,9 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { buildDemoWorkspace, deleteDemoUsers } from "../server/src/lib/demoWorkspace.js";
 import { formatRupees, groupBalances } from "../server/src/lib/money.js";
+import { assertLocalDatabase } from "../server/src/lib/dbGuard.js";
 
+assertLocalDatabase(process.env.DATABASE_URL, "db:demo");
 const prisma = new PrismaClient();
 const EMAILS = ["galvin", "charan", "harish", "arjun", "priya", "rahul", "sneha"].map(n => `${n}@example.com`);
 

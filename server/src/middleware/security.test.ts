@@ -19,6 +19,29 @@ describe("auth rate limit", () => {
   });
 });
 
+describe("limits set in the environment", () => {
+  const limitFrom = async (make: () => express.RequestHandler) => {
+    const r = await request(express().post("/", make(), (_q, res) => { res.sendStatus(200); })).post("/").set("Authorization", "Bearer x");
+    return Number(/limit=([^,]+)/.exec(String(r.headers.ratelimit))?.[1]);
+  };
+  it.each([
+    ["AUTH_RATE_LIMIT", () => createAuthLimiter(), 10],
+    ["DEMO_WRITE_LIMIT", () => createDemoWriteLimiter(), 100],
+  ])("%s must be a whole number above 0, else the default with a warning", async (name, make, fallback) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (const bad of ["Infinity", "-5", "2.5", "0", "ten", "1e9"]) {
+        warn.mockClear();
+        vi.stubEnv(name, bad);
+        expect([bad, await limitFrom(make)]).toEqual([bad, fallback]);
+        expect(warn.mock.calls.flat().join()).toMatch(new RegExp(`${name}.*${fallback}`));
+      }
+      vi.stubEnv(name, "7");
+      expect(await limitFrom(make)).toBe(7);
+    } finally { vi.unstubAllEnvs(); warn.mockRestore(); }
+  });
+});
+
 describe("error responses", () => {
   const app = express();
   app.use(express.json({ limit: "1kb" }));

@@ -90,3 +90,8 @@ What was built and fixed, and when. The Status section below was moved word for 
 ## Later entries
 
 - Docs (2026-12-22, branch `docs/slim-claude-md`): moved this history out of CLAUDE.md, which now holds only current rules (under 900 words). Each rule was checked against the code. No code changes.
+- Fixed (2026-12-22, same branch): gaps found by that check, each with tests that failed first.
+  - `jwtSecret()` (`server/src/lib/token.ts`): in production (`NODE_ENV=production` or Render) the server refuses to start when `JWT_SECRET` is missing or still `development-secret`.
+  - `wholeNumber()` (`server/src/lib/env.ts`) reads `DEMO_MAX_ACTIVE`, `DEMO_STARTS_PER_HOUR`, `DEMO_STARTS_PER_DAY`, `DEMO_WRITE_LIMIT` and `AUTH_RATE_LIMIT`. Before, `DEMO_MAX_ACTIVE=thirty` removed the cap on active demos, and `AUTH_RATE_LIMIT=Infinity` removed the login limit.
+  - `server/src/lib/dbGuard.ts`: API tests refuse any `*.neon.tech` host and treat Neon's `-pooler` and direct hosts as one database. `db:seed` and `db:demo` refuse anything but `localhost` or `127.0.0.1`. Both follow Prisma's `?host=`, which overrides the host in the address.
+  - Docs: menu radius in DESIGN_SYSTEM.md (14px) and card radius in the `styles.css` comment (20px).

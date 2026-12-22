@@ -1,5 +1,5 @@
 /* FairSplit, "Shared Table" identity: warm paper, honest ink, one teal.
-   Light by default; dark is a warm charcoal opt-in. 8px grid, 14px cards, 1px warm borders, almost no shadow.
+   Light by default; dark is a warm charcoal opt-in. 8px grid, 20px cards, 1px warm borders, almost no shadow.
    Text tokens are all >= 4.5:1 on --bg and --panel. Saffron and stone are fills; their text uses the -ink tokens. */
 :root {
   color-scheme: light;

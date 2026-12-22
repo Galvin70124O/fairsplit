@@ -1,23 +1,20 @@
 /**
  * Runs before every API test file. API tests write to a real database, so they only run against
- * TEST_DATABASE_URL and refuse to start if it points at the same database as DATABASE_URL
- * (from the environment or from the repo's .env, which holds the live Neon URL).
+ * TEST_DATABASE_URL and refuse to start if that is on Neon or is the same database as DATABASE_URL
+ * (from the environment or from the repo's .env, which holds the live Neon URL). See src/lib/dbGuard.ts.
  */
 import fs from "node:fs";
 import dotenv from "dotenv";
+import { assertTestDatabase } from "../src/lib/dbGuard.js";
 
 const testUrl = process.env.TEST_DATABASE_URL;
 const fromEnvFile = (() => {
   try { return dotenv.parse(fs.readFileSync(new URL("../../.env", import.meta.url))).DATABASE_URL; } catch { return undefined; }
 })();
 const live = [process.env.DATABASE_URL, fromEnvFile].filter((u): u is string => !!u);
-/** host + database name, so the same database is caught even if the URL is written differently. */
-const identity = (u: string) => { try { const x = new URL(u); return `${x.hostname}:${x.port || 5432}${x.pathname}`; } catch { return u; } };
 
 if (testUrl) {
-  if (live.some(u => u === testUrl || identity(u) === identity(testUrl))) {
-    throw new Error("Refusing to run API tests: TEST_DATABASE_URL points at the same database as DATABASE_URL. Use a separate, disposable database.");
-  }
+  assertTestDatabase(testUrl, live);
   // Prisma reads DATABASE_URL when the client is created, so set it before the app is imported.
   process.env.DATABASE_URL = testUrl;
   process.env.NODE_ENV = "test";
