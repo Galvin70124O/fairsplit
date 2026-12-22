@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml)
 
-Shared expenses for hostel rooms, trips and project teams. Record a bill once, split it the way you agreed, and settle with the fewest payments.
+Shared expenses for hostel rooms, trips and project teams. Record a bill once, split it the way you agreed, and settle up in a few payments.
 
 Live: https://fairsplit-hw7i.onrender.com
 
 ## Features
 
 - **Splitting:** equal, exact amounts, percentages or shares, with any subset of the group and any payer. Every split adds up to the bill exactly. Amounts are integer paise, and a group's balances always sum to zero.
-- **Settling up:** the fewest suggested payments per group. "Pay via UPI" opens a `upi://pay` link on phones or shows a QR code on desktop. The payer marks a payment as paid (UPI or cash), and the receiver confirms or rejects it. Payment history has status badges.
+- **Settling up:** suggested payments per group. They are the fewest possible while up to 15 people owe or are owed money; larger groups get a quicker estimate that may include extra payments, and the page doesn't call it the fewest. "Pay via UPI" opens a `upi://pay` link on phones or shows a QR code on desktop. The payer marks a payment as paid (UPI or cash), and the receiver confirms or rejects it. Payment history has status badges.
 - **Recurring bills:** tick "Repeats monthly" on rent, mess fees or Wi-Fi. FairSplit adds each month's bill automatically, exactly once, and notifies the group. You can pause, resume or delete a recurring bill from the group page.
 - **Invite links:** "Share invite" on the group page sends `/join/<code>` through the phone's share sheet, or through WhatsApp or a copied link on desktop. The link shows the group name and a Join group button. People who aren't signed in create an account (or sign in) first and come straight back to it.
 - **Reminders:** on Settle up, "Remind" next to anyone who owes you opens WhatsApp with a friendly message (your UPI ID and a link to the group) and also sends them an in-app reminder, at most once per 24 hours per person.

@@ -164,6 +164,7 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
       const s = await balances(users.Owner, g.id);
       expect(Object.values(s.balances).reduce((a: number, b: any) => a + b, 0)).toBe(0);
       expect(s.balances[users.Member.id]).toBe(20000);
+      expect(s.exact).toBe(true); // small group: the suggested payments are the true minimum
     });
     it("rejects an invalid split without crashing the API", async () => {
       const r = await as(users.Member).post("/api/expenses", { ...equalExpense(g.id, users.Member, [users.Owner, users.Member], "100"), splitMethod: "EXACT", participants: [{ userId: users.Owner.id, value: 40 }, { userId: users.Member.id, value: 50 }] });

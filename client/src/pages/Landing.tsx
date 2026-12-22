@@ -21,7 +21,7 @@ const Mini = ({ children }: { children: React.ReactNode }) => (
 const MINI = {
   // A circle cut into four uneven slices, one lifted out.
   split: <Mini><path d="M22 6a16 16 0 0 1 15.4 11.6L22 22Z" fill="var(--brand)" fillOpacity=".2" stroke="var(--brand)" strokeWidth="1.8" /><path d="M20 24 4.9 28.3A16 16 0 0 1 20 6v18Z" stroke="currentColor" strokeWidth="1.8" /><path d="M21.5 25.5 36.8 21A16 16 0 0 1 9 34.6Z" stroke="currentColor" strokeWidth="1.8" /></Mini>,
-  // Three people, three arrows converging on one: fewest payments.
+  // Three people, three arrows converging on one: fewer payments.
   fewest: <Mini><circle cx="8" cy="9" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="8" cy="22" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="8" cy="35" r="4" stroke="currentColor" strokeWidth="1.8" /><circle cx="36" cy="22" r="5" fill="var(--brand)" fillOpacity=".2" stroke="var(--brand)" strokeWidth="1.8" /><path d="M13 10.5 29 19M13 22h16M13 33.5 29 25" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.5 2.5" /><path d="m27 17 3.5 2.3-1.8 3.7" stroke="var(--brand)" strokeWidth="1.6" /></Mini>,
   // A phone with a tap ripple: UPI in one tap.
   upi: <Mini><rect x="11" y="4" width="20" height="36" rx="4" stroke="currentColor" strokeWidth="1.8" /><path d="M18 8h6" stroke="currentColor" strokeWidth="1.6" /><circle cx="21" cy="24" r="3" fill="var(--brand)" stroke="var(--brand)" strokeWidth="1.6" /><path d="M14.5 24a6.5 6.5 0 0 1 13 0M11.5 24a9.5 9.5 0 0 1 19 0" stroke="var(--brand)" strokeWidth="1.5" strokeOpacity=".6" /></Mini>,
@@ -37,7 +37,7 @@ const MINI = {
 
 const TEASE_FEATURES = [
   ["Four ways to split", "Equal, %, shares or exact. Every paisa adds up.", MINI.split],
-  ["Fewest payments", "FairSplit works out who pays whom to square up.", MINI.fewest],
+  ["Fewer payments", "FairSplit works out who pays whom to square up.", MINI.fewest],
   ["UPI in one tap", "Pay from your phone, then the receiver confirms.", MINI.upi],
 ] as const;
 const TEASE_STEPS = [
@@ -54,7 +54,7 @@ export default function Landing(nav: Nav) {
       <section className="lp-wrap lp-hero">
         <div>
           <h1>Fair shares for <em className="underlined">shared rooms.<Underline /></em></h1>
-          <p>Rent, mess fees, the 2 a.m. Maggi run. FairSplit keeps track of who paid for what in your room, trip or project team, splits every bill to the paisa, and tells you the fewest payments to square up.</p>
+          <p>Rent, mess fees, the 2 a.m. Maggi run. FairSplit keeps track of who paid for what in your room, trip or project team, splits every bill to the paisa, and works out who should pay whom to square up.</p>
           <div className="lp-cta">
             <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Start splitting, it's free</a>
             <a href="/how-it-works" data-sound="click" className="btn" onClick={to("/how-it-works")}>See how it works</a>
