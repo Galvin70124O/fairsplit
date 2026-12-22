@@ -9,6 +9,18 @@ vi.mock("./lib/demoWorkspace.js", () => ({
 }));
 vi.mock("./lib/recurring.js", () => ({ materialiseDue: async () => { order.push("bills"); return 0; } }));
 
+describe("start-up", () => {
+  it("refuses to start in production without a real JWT_SECRET", async () => {
+    const { app } = await import("./app.js");
+    for (const [name, value] of [["NODE_ENV", "production"], ["RENDER", "true"], ["JWT_SECRET", ""]]) vi.stubEnv(name, value);
+    try {
+      await expect(import("./server.js")).rejects.toThrow(/JWT_SECRET/);
+      expect(app.listen).not.toHaveBeenCalled();
+      expect(order).toEqual([]); // no cleanup or bills either
+    } finally { vi.unstubAllEnvs(); vi.resetModules(); order.length = 0; }
+  });
+});
+
 describe("hourly job", () => {
   it("creates recurring bills only after the demo cleanup has finished", async () => {
     await import("./server.js");

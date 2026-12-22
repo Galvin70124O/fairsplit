@@ -47,6 +47,33 @@ describe("demo reset", () => {
   });
 });
 
+describe("cap on active demos (DEMO_MAX_ACTIVE)", () => {
+  let n = 0;
+  const capFor = async (value: string) => {
+    succeeds();
+    vi.stubEnv("DEMO_MAX_ACTIVE", value);
+    expect((await start(`192.0.2.${++n}`)).status).toBe(201);
+    return build.mock.calls[0][2].cap;
+  };
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it.each(["thirty", "-1", "2.5", "30x", "NaN", "Infinity", "1e9"])("uses 30 and logs a warning for the value %j", async bad => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await capFor(bad)).toBe(30);
+    expect(warn.mock.calls.flat().join()).toMatch(/DEMO_MAX_ACTIVE.*30/);
+  });
+
+  it("takes whole numbers, including 0 (demo off), and treats empty as unset", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await capFor("12")).toBe(12);
+    build.mockReset();
+    expect(await capFor("0")).toBe(0);
+    build.mockReset();
+    expect(await capFor("")).toBe(30);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
 describe("public demo start limits", () => {
   it("allows 5 starts an hour by default", async () => {
     succeeds();

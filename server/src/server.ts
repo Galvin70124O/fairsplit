@@ -2,7 +2,9 @@ import { app } from "./app.js";
 import { prisma } from "./lib/prisma.js";
 import { materialiseDue } from "./lib/recurring.js";
 import { cleanupExpiredDemos } from "./lib/demoWorkspace.js";
+import { jwtSecret } from "./lib/token.js";
 
+jwtSecret(); // in production, stops here if the key is missing
 app.listen(Number(process.env.PORT) || 4000, () => console.log("FairSplit API running"));
 
 // Recurring bills: create anything due now, then check every hour. Runs are idempotent (unique per template + month).
