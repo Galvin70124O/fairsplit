@@ -25,6 +25,8 @@ if (testUrl) {
   process.env.AUTH_RATE_LIMIT ||= "1000"; // tests log in a lot; the limiter itself is tested separately
   process.env.DEMO_MAX_ACTIVE = "10000"; // test runs pile up demos; the cap test sets its own
   process.env.DEMO_WRITE_LIMIT ||= "1000";
+  process.env.DEMO_STARTS_PER_HOUR = "5"; // pinned, so a developer's own .env can't change what the tests expect
+  process.env.DEMO_STARTS_PER_DAY = "10";
   process.env.ADMIN_EMAILS = "api-admin@test.local"; // the admin account the demo-mode tests sign in as
 } else {
   console.warn("API tests skipped: set TEST_DATABASE_URL to a disposable Postgres database to run them (never the live one).");

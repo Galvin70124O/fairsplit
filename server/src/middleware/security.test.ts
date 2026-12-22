@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import express from "express";
 import request from "supertest";
-import { createAuthLimiter, createDailyDemoLimiter, createDemoWriteLimiter, ipKey, visitorKey } from "./security.js";
+import { createAuthLimiter, createDemoLimiter, createDemoWriteLimiter, createRefusedDemoLimiter, ipKey, visitorKey } from "./security.js";
 import { errors } from "./errors.js";
 
 describe("auth rate limit", () => {
@@ -64,15 +64,20 @@ describe("demo limits", () => {
     expect(visitorKey(req)).toBe("203.0.113.9");
     vi.unstubAllEnvs();
   });
-  it("stops one address after 10 demo starts in a day, however they are spread out", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  it.each([
+    ["login", () => createAuthLimiter(2), 2],
+    ["demo writes", () => createDemoWriteLimiter(2), 2],
+    ["demo reset", createDemoLimiter, 5],
+    ["refused demo attempts", createRefusedDemoLimiter, 30],
+  ])("the %s limiter counts each Cloudflare visitor separately on Render", async (_name, make, limit) => {
+    vi.stubEnv("RENDER", "true");
     try {
-      const app = express().post("/", createDailyDemoLimiter(), (_q, r) => { r.sendStatus(201); });
-      for (let i = 0; i < 10; i++) { expect((await request(app).post("/")).status).toBe(201); vi.setSystemTime(Date.now() + 2 * 3600e3); }
-      expect((await request(app).post("/")).status).toBe(429);
-      vi.setSystemTime(Date.now() + 5 * 3600e3); // past 24 hours from the first one
-      expect((await request(app).post("/")).status).toBe(201);
-    } finally { vi.useRealTimers(); }
+      const app = express().post("/", make(), (_q, r) => { r.sendStatus(503); });
+      const from = async (visitor: string) => (await request(app).post("/").set({ Authorization: "Bearer x", "cf-connecting-ip": visitor })).status;
+      for (let i = 0; i < limit; i++) expect(await from("203.0.113.1")).toBe(503);
+      expect(await from("203.0.113.1")).toBe(429);
+      expect(await from("203.0.113.2")).toBe(503); // same proxy address, another visitor
+    } finally { vi.unstubAllEnvs(); }
   });
   it("limits writes made with a demo token, not reads or cookie requests", async () => {
     const app = express().use(createDemoWriteLimiter(2)).use((_q, r) => { r.sendStatus(200); });
