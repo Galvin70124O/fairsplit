@@ -1,108 +1,83 @@
 # FairSplit
-Budget-aware expense manager for hostel students (college project).
+Budget-aware expense manager for hostel students (college project). Live at https://fairsplit-hw7i.onrender.com.
+
+This file holds only what is true now:
+- [README.md](README.md): features, settings and deployment
+- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md): the look
+- [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are
+- [docs/HISTORY.md](docs/HISTORY.md): what was built, and when
 
 ## Stack
-- npm workspaces monorepo: root `package.json` with `client/` and `server/`.
-- Frontend: `client/`, React 18 + TypeScript + Vite, recharts, lucide-react. Dev server on http://localhost:5173.
-- Backend: `server/`, Node.js + Express 4 + TypeScript (ESM), zod validation, JWT + bcryptjs auth. API on http://localhost:4000 (`/health` and `/api/health`, routes under `/api`).
-- Database: PostgreSQL 16 (via `docker-compose.yml`) with Prisma 6. Schema and seed in `prisma/` at the repo root.
+- npm workspaces: `client/` (React 18, TypeScript, Vite, recharts) and `server/` (Express 4, TypeScript ESM, zod, JWT, bcryptjs).
+- PostgreSQL 16 with Prisma 6.
+- Hosting: Render runs one service that serves the API and `client/dist`. The database is on Neon.
 
 ## Run and test
-- On Windows PowerShell use `npm.cmd` instead of `npm`.
-- Setup: copy `.env.example` to `.env`, then `docker compose up -d postgres`, `npm install`, `npm run db:generate`, `npm run db:migrate -- --name init`, optionally `npm run db:seed` (demo password `password123`).
-- Start: `npm run dev` (runs server and client together via concurrently). Vite proxies `/api` to http://localhost:4000, so the client always calls same-origin `/api` and the session cookie works in dev as in production.
-- Tests: `npm test` runs the unit tests (Vitest from `server/`: `server/src/**/*.test.ts` and `client/src/*.test.ts`). `npm run test:api` runs supertest API tests (`server/test/*.api.test.ts`) against `TEST_DATABASE_URL` only. They skip without it, and `server/test/guard.ts` refuses to run if it matches `DATABASE_URL` (env or `.env`). NEVER point them at Neon.
-- CI: `.github/workflows/ci.yml` (Node 22, postgres:16 service; `npm ci`, `prisma migrate deploy`, unit and API tests, build) runs on push and PRs to main.
-- Build: `npm run build`.
-- Demo data: `npm run db:demo` builds a persistent local demo workspace on the fixed logins galvin@, charan@, harish@, arjun@, priya@, rahul@ and sneha@example.com (password `password123`), replacing the previous one, so reruns never duplicate anything. It uses the same `buildDemoWorkspace()` as the Admin page.
-- Admins: `ADMIN_EMAILS` (comma-separated, case-insensitive) in `.env` and on Render. Admins get Admin in the avatar menu.
+- On Windows PowerShell use `npm.cmd` and `npx.cmd`.
+- Setup: copy `.env.example` to `.env`, set `DATABASE_URL` (local Postgres) and `JWT_SECRET`, then `docker compose up -d postgres`, `npm install`, `npm run db:generate`, `npx prisma migrate deploy`, `npm run db:seed`.
+- `npm run dev`: app on http://localhost:5173, API on http://localhost:4000 (Vite proxies `/api`).
+- `npm test`: unit tests, server and client.
+- `npm run test:api`: API tests against `TEST_DATABASE_URL`; skipped without it.
+- `npm run build`: type-checks and builds both.
+- CI runs both test suites and the build on pull requests and pushes to `main`.
 
-## Status
-- Done: auth, groups (create/join by invite/owner removal/optimized transfers), expenses with equal/exact/percentage/shares/custom splits, dashboard, budget usage, categories, notifications; React UI with light/dark theme.
-- Done (2026-10-18): group split editor in `client/src/AddExpense.tsx`. You can pick the payer, tick or untick participants, and use any of the 4 split modes with a live per-person preview (`client/src/split.ts` mirrors `server/src/lib/money.ts`), a "Split evenly" helper and Save disabled until the split is valid. The server's percentage check now compares in hundredths, so decimals like 33.33/33.33/33.34 pass.
-- Fixed (2026-10-18): split editor review. Group switches no longer show or submit stale members, personal expenses always save as EQUAL, saving opens the group the expense was saved to, and `calculateSplit` rejects negative or fractional EXACT shares. Client/server split parity is enforced by `client/src/split.test.ts` (run by the server Vitest via `server/vitest.config.ts`, excluded from the client tsc build).
-- Done (2026-10-18): professional redesign (superseded by the 2026-10-26 "Shared Table" restyle below). Light theme by default; dark is an opt-in neutral grey from the avatar menu (`fairsplit_theme_v3`). System UI font, one brand teal (#0f766e), tokens in `client/src/styles.css`, split-circle logo (`LogoMark` in `ui.tsx`, also the favicon). Top header nav (no sidebar), 4-item tab bar on phones. Overview, Groups, Expenses (filters), Budgets and Notifications are tables. The group page has sections. Add/Edit has a form plus a summary panel. The public landing page is at `/` (`pages/Landing.tsx`), with sign-in at `/signin` and `/register`. The Overview owed/owe figures come from per-group balances.
-- Fixed (2026-10-18): the restyle review brought `--muted` (both themes), the light `--accent`/`--pos` (now emerald-700) and the avatar initials to WCAG AA contrast (>= 4.5:1). The add-expense form rows are balanced (Description full width, Amount + Date paired). Every page was checked at 1280px and 375px in dark and light with no console errors.
-- Fixed (2026-10-18): the Dashboard "Budget left" figure used a local-time month start and missed budgets (stored at UTC month start) on non-UTC machines. The add-expense form overflowed its card at 375px. Logging out now resets the page and selected group. Each page was checked at 1280px and 375px in light and dark mode with no console errors.
-- Done (2026-10-18): settle-up. `Settlement` has status PENDING/CONFIRMED/REJECTED, method UPI/CASH, reference and confirmedAt (migration `settlement_status`). Balances come from `groupBalances()` in `money.ts`: expenses plus CONFIRMED settlements, before `optimizeSettlements`. The payer marks a payment, the receiver confirms or rejects it, and the payer can cancel it while it is pending (routes in `groups.ts` and `routes/settlements.ts`). Each step notifies the other person (type `SETTLEMENT_REMINDER`).
-- Done (2026-10-18): edit/delete expenses (`PUT`/`DELETE /api/expenses/:id`, payer or group owner only; one shared `parseExpense()`). Edit reuses `AddExpense` with `expenseId`. Stored `ExpenseParticipant.value` is paise for EXACT and hundredths for PERCENTAGE/SHARES (the Int column used to truncate 33.33 to 33); `editValues()` in `split.ts` rebuilds the form, including from older rows.
-- Done (2026-10-19): dashboard forecast. `GET /api/dashboard/trend` returns 6 UTC months of my share plus `forecastMonth()` (`server/src/lib/forecast.ts`, pure). Recurring bills (description, ignoring case, month names and years, also seen in at least 2 of the previous 3 months) count once: paid ones as paid, unpaid ones at their latest amount. Only variable spending is projected from the daily pace, blended with the 3-month variable average before day 7. The result includes the breakdown and the method text. Overview's budget figure is the Budgets data (budgeted categories only). Group and Expenses lists are paged 15 at a time (`take`/`skip` on `GET /groups/:id` and `GET /expenses`) with month headings; balances still use all expenses.
-- Done (2026-10-18): polish. Reusable `Modal` (Esc, focus trap, bottom sheet on phones), toasts (`client/src/toast.tsx`), skeleton loaders, `:focus-visible` ring.
-- Fixed (2026-10-18): Express 4 ignored rejected promises, so any thrown error in an async route crashed the API. All routers use `createRouter()` (`server/src/lib/router.ts`), and `HttpError` sets the response status.
-- Demo data (2026-10-19): the Neon DB holds the demo dataset. Room 214 has 6 months of rent, mess, utilities and casual expenses, 12 confirmed UPI payments and 1 pending payment to Galvin. Goa Trip – Sept is fully settled. CSE Project Team has project costs. Galvin's October budgets show Food at 85% and Entertainment over. The stray `galvin@gmail.com` account (no data) was deleted on 2026-10-19.
-- Live DB wiped on 2026-10-19; run npm run db:seed then npm run db:demo to restore demo data.
-- Live DB wiped on 2026-10-19; demo data is now created per-session from the Admin page.
-- Done (2026-10-19): UPI pay. `User.upiId` (migration `user_upi_id`); Profile page (name, UPI ID `name@handle`, password change). "Pay ₹X via UPI" on suggested payments: a `upi://pay` link on phones, a QR code (`qrcode`) plus Copy UPI ID on desktop (`client/src/UpiPay.tsx`), then Mark as paid. Demo users have fake `name.demo@fairsplit` IDs with a "don't send real money" note.
-- Done (2026-10-19): group management. Owner: rename, regenerate the invite code, delete (type the name; deletes expenses too because `Expense.group` is SetNull). Members leave; the owner removes members. Both are blocked while that person's balance isn't zero or a payment is pending. Invite codes are random (`server/src/lib/inviteCode.ts`, 10 chars without 0/O/1/I/L). The seeds find groups by owner + name.
-- Done (2026-10-19): recurring bills (migration `recurring_bills`). `RecurringExpense` templates (dayOfMonth 1-28, participantValues) are created from Add expense > Repeats monthly. `materialiseDue()` (`server/src/lib/recurring.ts`) runs at start, hourly and lazily (group page, overview, recurring list). It is idempotent via the unique `Expense(recurringExpenseId, recurringPeriod)`, notifies members, and pauses a template if someone on it left. The group page has a Recurring bills section with Pause/Resume and Delete. The forecast prefers templates over description matching. Demo: Room 214 rent, mess and Wi-Fi are templates.
-- Fixed (2026-10-19): `optimizeSettlements` is deterministic (largest debt to largest credit, ties by id). Before, the suggestions depended on DB row order.
-- Fixed (2026-12-22, branch `fix/true-minimum-and-demo`): suggested payments are now the true minimum. `settlementPlan()` (`money.ts`) splits the non-zero balances into the most zero-sum groups (bitmask DP), then settles each with the old largest-first method. Above `MAX_EXACT_PEOPLE` (15 people owing or owed) it uses largest-first alone. `GET /groups/:id/settlements` returns `exact`, and the group page says "fewest" only when it's true. Seeded random tests with a brute-force check are in `money.random.test.ts`.
-- Done (2026-12-22, same branch): public demo. "Try a demo" on the landing page calls `POST /api/demo` (no input), which builds a workspace with `buildDemoWorkspace()` and opens Room 214. Starts per IP (IPv6 by /64): `DEMO_STARTS_PER_HOUR` (5) and `DEMO_STARTS_PER_DAY` (10), counting only demos that were built (`createDemoStarts`; not `skipFailedRequests`, which refunds on disconnect), plus 30 refused attempts per 15 min. Reset stays at 5 per hour; `DEMO_MAX_ACTIVE` (default 30, all demo workspaces) checked under an advisory lock inside the build transaction. A reset claims the old workspace first, so parallel resets build one. Expired demo Bearer tokens are refused at once; demo users can't upload receipts.
-  - Hardening after review: limits are keyed by `visitorKey()` (`cf-connecting-ip` on Render, else `req.ip`); also 3 builds at once, 100 demo writes per 15 min (`DEMO_WRITE_LIMIT`). Demo tokens are refused as cookies. `/#demo=` links work only in a tab the site opened. Repeat bills must start within a year and split from their stored values; one bad template or demo no longer stops the hourly job.
-- Done (2026-10-19): security. Login/register rate limit (10 per 15 min per IP, `AUTH_RATE_LIMIT` overrides; counted per `visitorKey()`), helmet (CSP checked against the prod build), 100 kB JSON limit, error responses without stacks or internal details (`server/src/middleware/errors.ts`). `app.ts` holds the app; `server.ts` listens and runs the scheduler.
-- Done (2026-10-19): admin-only demo mode (migration `demo_mode`: `User.isDemo`, `User.demoExpiresAt`).
-  - `server/src/lib/demoWorkspace.ts` builds a complete isolated workspace (7 demo users, Room 214 with 6 months and recurring bills, settled Goa trip, CSE group, budgets, payments, notifications) in memory, checks zero-sum, and writes it in one transaction (~1–2 s).
-  - Admin routes (`/api/admin/*`, 404 for non-admins): stats (real data only), create, list and delete demos. `POST /api/demo/reset` is for demo users.
-  - The hourly job deletes expired workspaces (24 h); `deleteDemoUsers` refuses non-demo users and groups with outside members.
-  - Isolation: demo users can't join groups or change their password or UPI ID, real users can't join demo groups, and `@demo.fairsplit` emails can't register.
-  - Client: the Admin page opens a demo in a new tab via `/#demo=<token>`, which moves into that tab's sessionStorage (`api.ts`), so the admin tab stays signed in. A demo banner offers Reset and Exit.
-- Done (2026-10-26, merged to main): "Shared Table" visual identity, client UI only (no API, server, Prisma or `split.ts` changes). Spec in `DESIGN_SYSTEM.md`.
-  - Warm paper/ink palette with teal brand, clay/saffron/stone status colours (all text >= 4.5:1 in both themes), warm charcoal dark theme, self-hosted Bricolage Grotesque + Inter (`@fontsource-variable/*`), pre-paint theme script `client/public/theme-init.js` (a file, because of the CSP).
-  - Signature pieces: split ring (`SplitRing`/`RingWithLegend` in `ui.tsx`), receipt cards (`Receipt.tsx`), settle-up handoff cards with stamps (`Handoff.tsx`), fairness meter (`Fairness.tsx`; display only).
-  - `GET /api/groups/:id/shares?months=3` (read-only, members only, else 403; months 1-12, default 3) returns per-member `paidCents`/`shareCents` over the current UTC month plus the previous N-1, from every expense (not paged), plus a `formerMembers` total for people who have left (members + formerMembers = totalCents). The group header ring shows former members as a grey slice; the fairness meter uses current members only.
-  - Phones: bottom tab bar (Home, Groups, raised +, Activity, Profile); Add/Edit expense opens as a bottom sheet over the current page and remounts it after a save. Profile holds Budgets/Notifications/theme/sign out on phones.
-  - Group page has tabs (Expenses, Balances, Settle up, Recurring). Keyboard: tabs, segmented controls and menus support arrow keys.
-  - Sounds (`client/src/feedback.ts`, Web Audio, no files): one delegated pointerdown listener plays a ~25 ms click on elements with `data-sound="click"` (primary/secondary `.btn`, tab bar, group page tabs, "+", the split-type control); "clink" when you confirm a payment, "chime" when that leaves the group settled; `navigator.vibrate` on Android. On by default; Profile > Sounds saves `fairsplit_sounds` in localStorage. Silent before the first interaction and while the tab is hidden.
-  - Checked at 375px and 1280px in light and dark via a demo workspace from the Admin page: no console errors, no horizontal scroll. The group-card ring shows members only (spending shares there would need an extra request per group).
-- Done (2026-10-26, `ui-polish`, merged to main): client-only polish. `/features` and `/how-it-works` are real routes (`pages/Marketing.tsx`, shared `MarketingShell`; signed-in users see Go to app). Softer radii (cards 20, receipts 18, modals 24, inputs 14), warm card shadows (lighter cards in dark), light-mode paper grain, motion (press, lift, stagger, ring draw-in, page fade; all off under reduced motion), button spinners, 48px phone inputs, empty-state illustrations (chai, notebook, piggy bank).
-  - Fixes: the empty forecast axis shows one 0; Expenses filters wrap; Add expense defaults to the last-used category (`fairsplit_last_category`) else Food; `api.ts` shares identical GETs within one page view (cleared on navigation, after any write, keyed by token), so the phone Add expense sheet no longer refetches the page's data.
-  - Review fixes: single-initial avatar stacks; the fairness meter is a spirit level whose bubble, verdict and sentence share one measure (largest overpayment / spending, scaled by (n-1)/n); the Add expense budget note uses the selected category's budget from the `/budgets` data the form already loads (same numbers as the Budgets page; nothing when the category has no budget or the date is outside this month; never a negative "left"), and no longer calls `/budgets/affordability`; group-page receipts are collapsible; member colours on Overview/Expenses avatars; landing teasers and step cards with small line drawings.
-- Done (2026-10-26, PR #1, merged to main and live): httpOnly cookie login with CSRF checks.
-  - Login/register set `fs_session` (JWT, httpOnly, SameSite=Lax, Secure over HTTPS, 30 days since 2026-10-27; `server/src/lib/session.ts`) plus a readable no-secret hint `fs_signed_in=1` with the same lifetime, and return the user only. `POST /api/auth/logout` clears both. The hint can't hide a valid session: a successful `/me` and every HTML page load with a valid session (`syncHint`) set it again, expiring with the JWT; page loads without a valid session clear it.
-  - `requireAuth` (`middleware/auth.ts`): a Bearer token wins when present but is accepted for demo users only (demo tabs share the browser with the admin's cookie); otherwise the cookie. A real user's JWT as Bearer gets 401.
-  - CSRF (`middleware/csrf.ts`): non-GET `/api` requests without a Bearer token need `X-Requested-With: fairsplit` and an Origin/Referer of the app itself or `CLIENT_URL`, else 403. CORS has `credentials: true`.
-  - Client: `api.ts` sends credentials and the header; `fairsplit_token` is gone (removed from localStorage on startup). App decides signed-in from `GET /api/auth/me`, skipped when neither the hint cookie nor a demo token exists; a neutral logo screen shows while it checks, and `/features`/`/how-it-works` hold their header button until it answers. The GET de-dup cache is cleared on sign-in, sign-out and demo enter/reset/exit. Theme, sounds and last category stay in localStorage.
-  - Tests: API tests sign real users in with the cookie; new tests cover the cookie flags, /me, CSRF header/origin, Bearer refusal for real users, logout, and Bearer-over-cookie for demo tabs.
-- Cleanup (2026-10-26): the merged `ui-restyle`, `ui-polish` and `cookie-auth` branches are deleted (local and GitHub). `main.tsx` removes the old `fairsplit_theme` and `fairsplit_theme_v2` localStorage keys on startup; localStorage now holds only `fairsplit_theme_v3`, `fairsplit_sounds` and `fairsplit_last_category` (plus `fairsplit_install_hint` since 2026-10-29).
-- Fixed (2026-10-27): Overview kept the old "Spent this month", balances and forecast after a save (seen live on Render while it woke up) even though Recent activity had the new expense.
-  - `api.ts`: a GET that was still waiting when a write finished is asked again, at most twice.
-  - `expenseSaved()`/`onExpenseSaved()` in `api.ts` and `useOnExpenseSaved` in `ui.tsx`: Overview, Groups, the group page, Expenses and Budgets reload their totals after any add or edit, from the page or the phone sheet.
-  - `/dashboard` reads its totals and recent list in one RepeatableRead snapshot. `/api` responses are `Cache-Control: no-store`.
-  - After ~3 s of saving or signing in, `WakeNote` (`useSlow` in `ui.tsx`) shows "Waking up the server, this can take up to a minute…" under the disabled button.
-  - Login cookie, hint and JWT now last 30 days (were 7).
-  - Leaving Add expense (page or sheet) while a save runs no longer moves you when it finishes: the toast gets a View button (group or Expenses) instead, and a failed save shows as an error toast. Toasts take an optional `{ label, onClick }` action (`toast.tsx`).
-  - Tests: `client/src/api.test.ts` (fake fetch) and an API test for the dashboard and trend after an add and an edit. Checked in the browser with the requests slowed to 4 s: desktop page, phone sheet and sign-in.
-- Done (2026-10-28): `GET /api/health` returns `{ok:true}` for uptime pings: public, no database, registered in `app.ts` before the CSRF and auth middleware. `server/src/app.test.ts` checks it answers 200 signed out with Prisma mocked and no Prisma calls.
-- Done (2026-10-29, branch `real-use`, merged to main): for real hostel friends on phones. No Prisma change.
-  - Installable app: `client/public/manifest.webmanifest` (standalone, paper `#faf7f2`), icons in `client/public/icons/` drawn by `client/scripts/make-icons.mjs` (192, 512, maskable 512, Apple 180; rerun after a logo change). `client/public/sw.js` (registered in production builds only, `src/install.ts`) caches only `/assets/*` and `/icons/*` (cache-first, max 80) plus `offline.html`, `theme-init.js` and the manifest (network-first). It never touches `/api` or `/health`, and pages are network-only with `offline.html` as the fallback. Updates itself on every deploy: `vite.config.ts` replaces `__BUILD_ID__` in `dist/sw.js` with `RENDER_GIT_COMMIT` (else the build time), so the file changes; skipWaiting + clients.claim take over at once, and activate deletes every other `fairsplit-*` cache. It's registered with `updateViaCache: "none"`, and `/sw.js` is served `Cache-Control: no-cache`. Kill switch: see Deploy. Helmet's CSP sets `manifest-src` and `worker-src` to `'self'`.
-  - Install hint (`InstallHint.tsx`, phones only): Install via `beforeinstallprompt` on Android, Share → Add to Home Screen steps on iOS. Hidden when installed. Dismissing or installing sets localStorage `fairsplit_install_hint=dismissed`.
-  - Deep links (`client/src/links.ts`): `/join/<code>` and `/groups/<id>`. On arrival the link goes into sessionStorage `fairsplit_next` (1 hour) and the URL becomes `/register`, with a note on the Auth page. After `/me` succeeds, App opens the join page (`pages/Join.tsx`) or the group. `GET /api/groups/invite/:code` (signed in) returns `{id, name, ownerName, memberCount, member}` with the same demo rules as `POST /groups/join` (shared `invited()`): demo users 403, demo groups 404.
-  - Group page: Share invite (`navigator.share` on phones, else a menu with Share on WhatsApp and Copy link; hidden for demo users). The message is "Join our FairSplit group '<name>': <link>".
-  - Remind (Settle up, payments owed to me): an `<a href="https://wa.me/?text=…">` (so no popup blocker), with my UPI ID unless it's unset or a demo one. It also calls `POST /api/groups/:id/reminders {userId}`, which checks the person really owes me in the suggested transfers. It then creates a `SETTLEMENT_REMINDER` "Reminder from <me> in <group>: …" at most once per 24 h per sender, debtor and group (201 `{sent:true}`; else 200 `{sent:false, sentAt}`), using a Postgres advisory lock against double presses. There's no sender column, so the limit matches on that message prefix. `GET /groups/:id/settlements` adds `reminders: {userId: sentAt}`.
-  - Tests: `client/src/links.test.ts`, and API tests for invite preview/join (valid, unknown/regenerated, already a member, demo isolation), the reminder limit (repeat, race, after 24 h, who can be reminded) and the CSP. Checked in Chrome 156 against the production build at 375 and 1280px, light and dark. Chrome reports no installability errors and fires `beforeinstallprompt`. Lighthouse 12+ no longer has an "installable" audit, so this used DevTools' own check (`Page.getInstallabilityErrors`). With the server stopped, pages show the offline page.
-- Done (2026-10-29, branch `ownership`, merged to main): group ownership transfer, no migration. `POST /api/groups/:id/owner {userId, confirmName}`: owner only (403; non-members 404), to a current member (else 400), with the exact group name (400). One transaction moves `Group.ownerId` (`updateMany` on the old owner, so a racing second transfer gets 409) and the `OWNER`/`MEMBER` roles. The new owner gets a notification, and the old owner stays as a member. Every owner check already reads `ownerId`, so rename, invite code, delete, removing members and editing others' expenses/recurring bills follow at once. UI: Group settings > Transfer ownership (member picker + type the name). Owners now also see "Leave group", which offers "Transfer ownership first" (opens settings at that section) or, when alone, "Open group settings" to delete. The leave API's message says to transfer first. Member colours follow `orderMembers` (owner first), so they reshuffle once after a transfer.
-- Done (2026-10-29, branch `receipts`, merged to main): receipt photos. Migration `receipts`: `Receipt` (expenseId unique, mimeType, size, data bytea, createdAt; cascade on expense delete, so group deletes and demo cleanup remove them too). Photos are stored in Postgres because Render's disk is wiped on deploy.
-  - API (`routes/expenses.ts`): `PUT /api/expenses/:id/receipt` takes the raw image body (`express.raw`, 400 KB cap → 413). The type comes from the bytes (`sniffImage` in `lib/receipts.ts`: JPEG/PNG/WebP, else 415). Replace or remove (`DELETE`): payer or group owner (as `editable()`). `GET`: people in the split, the payer or the group owner (else 404). Lists (`GET /expenses`, group page, dashboard recent, `GET /expenses/:id`) include `receipt {size, createdAt}`, never the bytes. The old `/api/receipts` stub is gone.
-  - Client: `receiptImage.ts` shrinks to <= 1280px and ~200 KB (WebP, JPEG where WebP can't be encoded, e.g. iPhone Safari; smaller sizes if needed). Add/Edit expense has Take photo + Choose photo on phones and Attach receipt on desktop, and only shows them to the payer or the group owner. The upload runs after the expense saves; a failed upload keeps the expense and says so in the toast. Edit shows the saved photo with Replace/Remove. A receipt icon on expense cards (`ReceiptPhoto.tsx`) opens the photo in the Modal. Images load through `apiImage()` as `data:` URLs (demo tabs need the Bearer header; the CSP allows `data:` images, not `blob:`).
-  - Admin stats include `receipts {count, bytes}`, shown as a share of Neon's 1 GB (demo workspaces included).
-- Done (2026-10-29, branch `insights`, merged to main): Insights card on Overview, no schema change. Replaces the `/api/assistant` stub.
-  - `lib/insights/summary.ts` `buildSummary()`: MY numbers only. Category names (fixed table), this month vs the 3 previous UTC months, budgets with my spend, recurring bills as {category, myShare, day}, owed/owe totals from `groupBalances()` per group. No descriptions, notes, group names or other users' names/emails/ids (an API test plants names everywhere and checks).
-  - `lib/insights/tips.ts`: `ruleTips()` (3 tips, scored: budgets > big overspends > owe/owed > fixed bills > set-a-budget > generic; whole rupees; labelled "Based on your numbers"). One OpenAI-style `chatProvider` with presets (groq, gemini, openrouter, mistral, openai) chosen by `AI_PROVIDER` + `AI_API_KEY` (+ optional `AI_MODEL`, `AI_BASE_URL`). It's off when either is unset, and any error, timeout (10 s) or bad reply falls back to the rules. `createInsights()`: 6 h cache per user and 5 refreshes per rolling 24 h (429), in memory (one Render instance; a restart clears both).
-  - `GET /api/insights` (cached), `POST /api/insights/refresh`. Client `Insights.tsx` at the top of Overview's side column, with Refresh (disabled when none left).
-- Done (2026-12-22, branch `fix/deps-and-avatars`): dependency fixes, `npm audit` 13 → 0 (`--omit=dev` 8 → 0). Vite 6.4.6, body-parser 1.20.9, semver patches, Zod 4.6.7 (major; now rejects `Infinity` amounts), Vitest 4.1.12 (major, tests only), root `overrides` for `effect` and `deepmerge-ts` under `@prisma/config` (Prisma 6.19.3 pins old ones).
-- Fixed (2026-12-22, same branch): the small avatar in group-page expense rows sat left of centre and was clipped: the compact-row truncation rule matched every `small > span`, including `.avatar`. `server/src/client-styles.test.ts` guards it.
-- Not started: OCR for receipts. The Insights AI provider is built but off (set `AI_PROVIDER` + `AI_API_KEY` on Render to use it).
-- Fixed (2026-10-15): client build was broken by mismatched parentheses in `.map()` callbacks in `client/src/App.tsx`; `npm run build` now passes.
-
-- Service-worker kill switch (2026-10-29, `server/src/lib/pwa.ts`): set `SW_DISABLED=1` in Render's environment (Render restarts the service) if the service worker ever misbehaves. `/sw.js` then serves a tiny worker that deletes every `fairsplit-*` cache and unregisters itself; browsers pick it up on their next update check (any page load). `GET /api/pwa` (public, no DB) answers `{serviceWorker:false}`, so the app (`install.ts`) also unregisters every worker and clears the caches on load instead of registering. Remove the variable to turn the worker back on. Checked in Chrome both ways, including with the app's own check blocked. Unit test in `server/src/app.test.ts`.
-- Deploy (2026-10-18): database on Neon (`DATABASE_URL` in `.env`, first migration `prisma/migrations/*_init`). Hosting on Render via `render.yaml`: one free web service; in production the Express server also serves `client/dist`, and the client calls same-origin `/api`.
-- Git (2026-10-18): private GitHub repo https://github.com/Galvin70124O/fairsplit, branch `main` tracks `origin/main`. `.env`, `node_modules`, `dist` and `*.tsbuildinfo` are git-ignored (verified: only `.env.example` is tracked). Render auto-deploys `main` to https://fairsplit-hw7i.onrender.com.
+## Folder map
+- `client/src/pages/`: one file per screen. Shared pieces are in `ui.tsx`, requests in `api.ts`, tokens in `styles.css`.
+- `client/public/`: service worker, manifest, theme script, icons.
+- `server/src/routes/`: API endpoints. `middleware/`: sign-in, CSRF, rate limits, errors. `lib/`: money, sessions, recurring bills, demos, insights.
+- `server/test/`: API tests and their database guard.
+- `prisma/`: schema, migrations, seeds.
 
 ## Rules
-- Store money as integers (paise), never floats. Fields are named `*Cents` (e.g. `amountCents`, `shareCents`) but hold paise.
-- Balances must always sum to zero.
-- Ask before changing the database schema (`prisma/`).
+
+### Money
+- Store whole paise, never floats. Fields are named `*Cents` but hold paise.
+- Group balances always sum to zero. Only CONFIRMED settlements count, and only the receiver confirms or rejects one.
+- Leaving or being removed from a group needs a zero balance and no pending payment.
+- Recurring bills run on days 1-28. The unique `(recurringExpenseId, recurringPeriod)` index stops duplicates: keep it.
+- `client/src/split.ts` mirrors `server/src/lib/money.ts`: change both.
+- `ExpenseParticipant.value` is paise for EXACT and hundredths for PERCENTAGE and SHARES.
+- Say "fewest payments" only when the API returns `exact: true` (up to 15 people with open balances).
+- Months are UTC.
+
+### Database
+- Never run tests against Neon. The guard only blocks the same host and database as `DATABASE_URL`, so check the URL yourself.
+- Ask before changing the schema.
+
+### Security
+- Real users sign in with the httpOnly `fs_session` cookie. Never put a login token in localStorage.
+- Bearer tokens are for demo users only. Demo tokens fail as cookies and once expired, and `/#demo=` links work only in a tab the site opened.
+- Admins come from `ADMIN_EMAILS`, never demo users. Admin routes answer 404 to everyone else.
+- `/api` writes without a Bearer token need `X-Requested-With: fairsplit` and our own origin (`middleware/csrf.ts`).
+- Create routers with `createRouter()`: Express 4 doesn't catch async errors. Throw `HttpError` for expected failures, and never send internal details.
+- Check membership on the server. Only the payer or the group owner edits an expense or its receipt.
+- Rate limits use `visitorKey()`, not `req.ip`. It trusts `cf-connecting-ip` only on Render. Login and register: 10 tries per 15 minutes.
+- Receipts: 400 KB at most, with the type read from the bytes.
+- Insights use my numbers only: no descriptions, group names or other people's details.
+
+### Demo
+- `POST /api/demo` takes no input. Demos last 24 hours.
+- Per visitor: 5 starts an hour (`DEMO_STARTS_PER_HOUR`), 10 a day (`DEMO_STARTS_PER_DAY`), one build at a time, 30 refused tries and 100 writes (`DEMO_WRITE_LIMIT`) per 15 minutes, 5 resets an hour. Only demos that were built count as starts.
+- Overall: 30 active (`DEMO_MAX_ACTIVE`), 3 building at once.
+- Demo users can't join groups, upload receipts, or change their password or UPI ID. Real users can't join demo groups.
+
+### Design
+- Use the tokens in `client/src/styles.css`, not new colours or radii.
+- Text is at least 4.5:1 on `--bg` and `--panel`. Saffron and stone text use the `-ink` tokens.
+- Colour is never the only signal.
+- Light is the default theme. Check changes at 375 and 1280 px in both themes.
+
+## Gotchas
+- **Treat `DATABASE_URL` in `.env` as the live Neon database.** `npm run dev` and the seeds use it. Point it at local Postgres before `db:migrate`, `db:seed` or `db:demo`: the seeds create accounts with a public password.
+- **Merging to `main` deploys** and runs migrations on the live database.
+- The GitHub repo is public: never commit secrets or real people's details.
+- A new database has no categories until `db:seed` runs or a demo is built.
+- Rate limits and the insights cache are in memory, so they assume one server and reset on restart.
+- The Content Security Policy blocks inline scripts and `blob:` images; use files and `data:` URLs.
+- The service worker must never cache `/api` or pages. If it misbehaves, set `SW_DISABLED=1` on Render.
+- Deleting a group must delete its expenses too, or they become personal ones.
+- Pages that show totals reload through `useOnExpenseSaved`.
 
 ## Maintenance
-- At the end of each task, update the Status section of this file to reflect what changed.
-- Keep this file under 200 lines. Put long details in separate docs and link to them.
+- After each task, add a dated entry at the end of [docs/HISTORY.md](docs/HISTORY.md), and new choices to [docs/DECISIONS.md](docs/DECISIONS.md).
+- Edit this file only when a rule changes. Keep it under 900 words.
