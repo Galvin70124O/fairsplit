@@ -839,7 +839,7 @@ input.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2p
 
 @media (max-width: 400px) { .teaser-steps { grid-template-columns: minmax(0, 1fr); } }
 /* Compact receipt rows: one line each for the title and the payer, however narrow the screen. */
-.receipt.collapsible .receipt-title b, .receipt.collapsible .receipt-title small > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+.receipt.collapsible .receipt-title b, .receipt.collapsible .receipt-title small > span:not(.avatar) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
 .receipt.collapsible .receipt-title small { flex-wrap: nowrap; }
 @media (max-width: 760px) {
   .receipt-toggle { grid-template-columns: 36px minmax(0, 1fr) auto; }
