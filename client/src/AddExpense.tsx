@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { api, apiImage, blobToDataUrl, expenseSaved } from "./api";
+import { api, apiImage, blobToDataUrl, expenseSaved, isDemoSession } from "./api";
 import { Camera, Check, ImagePlus, X } from "lucide-react";
 import { Avatar, ErrorText, Loading, Modal, PageHead, Segmented, WakeNote, memberColor, Spinner, usePhone, useSlow } from "./ui";
 import { compressReceipt } from "./receiptImage";
@@ -342,7 +342,7 @@ export default function AddExpense({ go, groupId, select, expenseId, sheet, onCl
       )}
       <div className="field full receipt-attach">
         <span>Receipt photo <span className="hint">(optional)</span></span>
-        {!canPhoto ? <span className="hint">Only {payerName === "you" ? "the payer" : payerName} or the group owner can attach a receipt.</span> : (
+        {isDemoSession() ? <span className="hint">Photo uploads are turned off in demo workspaces.</span> : !canPhoto ? <span className="hint">Only {payerName === "you" ? "the payer" : payerName} or the group owner can attach a receipt.</span> : (
           <div className="attach-row">
             {photo ? <img className="attach-thumb" src={photo.url} alt="New receipt photo" />
               : hadPhoto && !dropPhoto ? (savedUrl ? <img className="attach-thumb" src={savedUrl} alt="Saved receipt photo" /> : <span className="hint">Saved photo</span>) : null}

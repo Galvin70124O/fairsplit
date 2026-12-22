@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/Galvin70124O/fairsplit/actions/workflows/ci.yml)
 
-Shared expenses for hostel rooms, trips and project teams. Record a bill once, split it the way you agreed, and settle with the fewest payments.
+Shared expenses for hostel rooms, trips and project teams. Record a bill once, split it the way you agreed, and settle up in a few payments.
 
 Live: https://fairsplit-hw7i.onrender.com
 
 ## Features
 
 - **Splitting:** equal, exact amounts, percentages or shares, with any subset of the group and any payer. Every split adds up to the bill exactly. Amounts are integer paise, and a group's balances always sum to zero.
-- **Settling up:** the fewest suggested payments per group. "Pay via UPI" opens a `upi://pay` link on phones or shows a QR code on desktop. The payer marks a payment as paid (UPI or cash), and the receiver confirms or rejects it. Payment history has status badges.
+- **Settling up:** suggested payments per group. They are the fewest possible while up to 15 people owe or are owed money; larger groups get a quicker estimate that may include extra payments, and the page doesn't call it the fewest. "Pay via UPI" opens a `upi://pay` link on phones or shows a QR code on desktop. The payer marks a payment as paid (UPI or cash), and the receiver confirms or rejects it. Payment history has status badges.
 - **Recurring bills:** tick "Repeats monthly" on rent, mess fees or Wi-Fi. FairSplit adds each month's bill automatically, exactly once, and notifies the group. You can pause, resume or delete a recurring bill from the group page.
 - **Invite links:** "Share invite" on the group page sends `/join/<code>` through the phone's share sheet, or through WhatsApp or a copied link on desktop. The link shows the group name and a Join group button. People who aren't signed in create an account (or sign in) first and come straight back to it.
 - **Reminders:** on Settle up, "Remind" next to anyone who owes you opens WhatsApp with a friendly message (your UPI ID and a link to the group) and also sends them an in-app reminder, at most once per 24 hours per person.
@@ -25,7 +25,8 @@ Live: https://fairsplit-hw7i.onrender.com
 - **Group insights:** a split ring showing each member's share of the group's spending over the last 3 months, and a fairness level showing who has been fronting the money. Both come from `GET /api/groups/:id/shares`, which totals every expense in the window, including former members.
 - **Sounds:** optional click and confirmation sounds made with the Web Audio API (no audio files), with a light vibration on Android. On by default; turn them off on the Profile page.
 - **Public pages:** the landing page, `/features` and `/how-it-works`. Signed-in users can still open them, with a "Go to app" button.
-- **Demo mode (admins only):** the Admin page launches a complete sample workspace in a new tab, for showing FairSplit to people. Each workspace is isolated, expires after 24 hours and can be reset from its banner.
+- **Try a demo:** the landing page button opens a private sample group without sign-up, through `POST /api/demo`. It takes no input. Each address can start 5 demos an hour (`DEMO_STARTS_PER_HOUR`) and 10 a day (`DEMO_STARTS_PER_DAY`); only demos that actually started count, and a value that isn't a whole number above 0 means the default. After 30 refused attempts in 15 minutes an address is blocked for the rest of that window. Each address can also reset 5 times an hour (fixed). A demo can make 100 changes per 15 minutes (`DEMO_WRITE_LIMIT`), at most 30 workspaces exist at once (`DEMO_MAX_ACTIVE`; 0 turns it off), and each is deleted after 24 hours. Demo users can't join real groups or upload photos.
+- **Demo mode for admins:** the Admin page launches the same sample workspace in a new tab, for showing FairSplit to people. Admin demos count towards the 30.
 
 ## Stack
 

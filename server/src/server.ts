@@ -13,6 +13,6 @@ const runRecurring = () => materialiseDue(prisma)
 const runDemoCleanup = () => cleanupExpiredDemos(prisma)
   .then(r => { if (r.users) console.log(`Demo cleanup: removed ${r.workspaces} workspaces (${r.users} users)`); })
   .catch(e => console.error("Demo cleanup failed:", e));
-const hourly = () => { runDemoCleanup(); runRecurring(); };
+const hourly = () => { runDemoCleanup().then(runRecurring); }; // in turn, so they never touch the same rows at once
 hourly();
 setInterval(hourly, 60 * 60 * 1000).unref();

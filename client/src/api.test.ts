@@ -1,6 +1,6 @@
 // Run by the server Vitest (server/vitest.config.ts), like split.test.ts; fetch is faked, nothing leaves the process.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, expenseSaved, newPageView, onExpenseSaved } from "./api";
+import { api, expenseSaved, newPageView, onExpenseSaved, startDemo, demoFromHash } from "./api";
 
 type Call = { path: string; method: string; resolve: (body: unknown) => void };
 let calls: Call[] = [];
@@ -52,5 +52,29 @@ describe("api(): totals after a saved expense", () => {
     expenseSaved();
     expect(overview).toHaveBeenCalledTimes(1);
     expect(group).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("startDemo()", () => {
+  it("sends one request however many times it's clicked while it is running", async () => {
+    const first = startDemo(), second = startDemo();
+    await tick();
+    expect(calls.map(c => `${c.method} ${c.path}`)).toEqual(["POST /demo"]);
+    calls[0].resolve({ token: "t", groupId: "g" });
+    expect(await first).toEqual(await second);
+    startDemo(); // once it has finished, a new click asks again
+    await tick();
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("demoFromHash()", () => {
+  const mine = "https://app.test", opener = (origin: string) => ({ location: { origin } });
+  it("accepts a demo link only in a tab this site opened", () => {
+    expect(demoFromHash("#demo=abc", opener(mine), mine)).toBe("abc");
+    expect(demoFromHash("#demo=abc", null, mine)).toBeNull();
+    expect(demoFromHash("#demo=abc", opener("https://evil.test"), mine)).toBeNull();
+    expect(demoFromHash("#demo=abc", { get location(): never { throw new Error("cross-origin"); } }, mine)).toBeNull();
+    expect(demoFromHash("#other", opener(mine), mine)).toBeNull();
   });
 });

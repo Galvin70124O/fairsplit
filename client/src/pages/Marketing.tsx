@@ -184,11 +184,11 @@ export function Features(nav: Nav) {
           <p>Equal, by percentage, by shares or by exact amounts. Leftover paise go out by a fixed rule, so every split adds up to the bill exactly. Try it: the lines on the right use the app's own maths.</p>
           <ul><li>Leave out anyone who wasn't there</li><li>Record who actually paid</li><li>See each share before you save</li></ul>
         </Feature>
-        <Feature id="f-settle" flip title="Settle with the fewest payments" art={<Art>
+        <Feature id="f-settle" flip title="Settle with fewer payments" art={<Art>
           <HandoffCard from={side("r")} to={side("p")} amountCents={62000} meta="Fewest payments: 3 for this group of 4" />
           <HandoffCard from={side("s")} to={side("p")} amountCents={41050} status="PENDING" meta="UPI · waiting for you to confirm" />
         </Art>}>
-          <p>FairSplit nets every balance in the group and suggests who pays whom. Four people never need more than three payments, however many bills there were.</p>
+          <p>FairSplit nets every balance in the group and suggests who pays whom. Four people never need more than three payments, however many bills there were. With up to 15 people owing or owed, the list is the shortest possible.</p>
           <ul><li>The receiver confirms before balances change</li><li>Every payment keeps its stamp in the history</li></ul>
         </Feature>
         <Feature id="f-upi" title="Pay over UPI in one tap" art={<Art>

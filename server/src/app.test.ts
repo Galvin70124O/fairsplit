@@ -18,6 +18,18 @@ describe("GET /api/health", () => {
   });
 });
 
+describe("demo write limit", () => {
+  it("is applied by the app itself to writes made with a demo token", async () => {
+    vi.stubEnv("DEMO_WRITE_LIMIT", "2");
+    vi.resetModules(); // the app reads the limit when it is loaded
+    try {
+      const { app } = await import("./app.js");
+      const write = async () => (await request(app).post("/api/demo/reset").set("Authorization", "Bearer not-a-token")).status;
+      expect([await write(), await write(), await write()]).toEqual([401, 401, 429]);
+    } finally { vi.unstubAllEnvs(); vi.resetModules(); }
+  });
+});
+
 describe("service-worker kill switch (SW_DISABLED=1)", () => {
   it("serves the real worker and {serviceWorker:true} normally, and the kill worker when switched on", async () => {
     const { app } = await import("./app.js");

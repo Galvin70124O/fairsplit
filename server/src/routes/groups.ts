@@ -1,4 +1,4 @@
-import { createRouter } from "../lib/router.js"; import { z } from "zod"; import { prisma } from "../lib/prisma.js"; import { requireAuth } from "../middleware/auth.js"; import { groupBalances, optimizeSettlements, toCents } from "../lib/money.js"; import { notify, rupees } from "../lib/notify.js"; import { newInviteCode } from "../lib/inviteCode.js"; import { HttpError } from "../middleware/errors.js"; import { materialiseDue } from "../lib/recurring.js";
+import { createRouter } from "../lib/router.js"; import { z } from "zod"; import { prisma } from "../lib/prisma.js"; import { requireAuth } from "../middleware/auth.js"; import { groupBalances, settlementPlan, toCents } from "../lib/money.js"; import { notify, rupees } from "../lib/notify.js"; import { newInviteCode } from "../lib/inviteCode.js"; import { HttpError } from "../middleware/errors.js"; import { materialiseDue } from "../lib/recurring.js";
 export const groupsRouter=createRouter(); groupsRouter.use(requireAuth);
 async function member(groupId:string,userId:string){return prisma.groupMember.findUnique({where:{groupId_userId:{groupId,userId}}});}
 groupsRouter.get("/",async(req,res)=>res.json(await prisma.group.findMany({where:{members:{some:{userId:req.auth!.userId}}},include:{members:{include:{user:{select:{id:true,name:true,email:true,upiId:true}}}},_count:{select:{expenses:true}}},orderBy:{createdAt:"desc"}})));
@@ -60,7 +60,7 @@ async function settleUp(groupId:string){
     prisma.settlement.findMany({where:{groupId,status:{in:["CONFIRMED","PENDING"]}},include:people,orderBy:{createdAt:"desc"}}),
   ]);
   const balances=groupBalances(expenses,settlements);
-  return {balances,transfers:optimizeSettlements(balances),pending:settlements.filter(s=>s.status==="PENDING")};
+  return {balances,...settlementPlan(balances),pending:settlements.filter(s=>s.status==="PENDING")};
 }
 // "Remind" on Settle up: one in-app SETTLEMENT_REMINDER per sender, debtor and group per 24 hours. There's no column
 // for the sender (no schema change), so the message starts with a fixed prefix that identifies sender and group.

@@ -36,8 +36,9 @@ export type Transfer = { from: string; to: string; amountCents: number };
 /**
  * Greedy settlement: the largest debt pays the largest credit first. Sorting (amount desc, then id)
  * makes the result independent of key order, so every member always sees the same suggestions.
+ * Settles n people in at most n-1 payments, but on its own it can miss smaller groups that cancel out.
  */
-export function optimizeSettlements(net: Record<string,number>): Transfer[] {
+function largestFirst(net: Record<string,number>): Transfer[] {
   const byAmount = (x:{id:string;amount:number}, y:{id:string;amount:number}) => y.amount - x.amount || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
   const debtors = Object.entries(net).filter(([,v])=>v<0).map(([id,v])=>({id,amount:-v})).sort(byAmount);
   const creditors = Object.entries(net).filter(([,v])=>v>0).map(([id,v])=>({id,amount:v})).sort(byAmount);
@@ -45,3 +46,47 @@ export function optimizeSettlements(net: Record<string,number>): Transfer[] {
   while(d<debtors.length && c<creditors.length){ const amount=Math.min(debtors[d].amount,creditors[c].amount); if(amount) transfers.push({from:debtors[d].id,to:creditors[c].id,amountCents:amount}); debtors[d].amount-=amount; creditors[c].amount-=amount; if(!debtors[d].amount)d++; if(!creditors[c].amount)c++; }
   return transfers;
 }
+/**
+ * Most people with a non-zero balance that get the exact answer. Time doubles per person: 15 took ~2 ms and
+ * 20 ~60 ms on a laptop. It blocks the server on every Settle up load, and the free host is far slower.
+ */
+export const MAX_EXACT_PEOPLE = 15;
+/**
+ * Splits balances that total zero into as many zero-sum groups as possible; returns indexes into `amounts`.
+ * Each bit of `mask` is one person. best[mask] = the most zero-sum groups found by adding those people one at a
+ * time and counting each moment the running total is back at zero.
+ */
+function zeroSumGroups(amounts: number[]): number[][] {
+  const size = 1 << amounts.length;
+  const sum = new Float64Array(size); // paise totals can pass the 32-bit range; whole numbers stay exact here
+  const best = new Uint8Array(size);
+  for (let mask = 1; mask < size; mask++) {
+    const top = 31 - Math.clz32(mask);
+    sum[mask] = sum[mask ^ (1 << top)] + amounts[top];
+    for (let i = 0; i <= top; i++) if (mask & (1 << i)) best[mask] = Math.max(best[mask], best[mask ^ (1 << i)]);
+    if (sum[mask] === 0) best[mask]++;
+  }
+  // Walk back from everyone, removing people along a best path. A zero total marks the start of the next group.
+  const groups: number[][] = [];
+  for (let mask = size - 1; mask;) {
+    const closed = sum[mask] === 0 ? 1 : 0;
+    if (closed) groups.push([]);
+    const i = amounts.findIndex((_, k) => mask & (1 << k) && best[mask ^ (1 << k)] === best[mask] - closed);
+    groups[groups.length - 1].push(i);
+    mask ^= 1 << i;
+  }
+  return groups;
+}
+/**
+ * Who should pay whom. `exact` is true when no smaller number of payments can settle the group.
+ * k people linked by payments need at least k-1 of them and must total zero among themselves, so the minimum is
+ * (people who owe or are owed) - (the most zero-sum groups they split into). largestFirst then settles each group
+ * in k-1. Sorting by id makes the result the same whatever order the balances arrive in.
+ */
+export function settlementPlan(net: Record<string,number>): { transfers: Transfer[]; exact: boolean } {
+  const open = Object.entries(net).filter(([,v]) => v !== 0).sort(([a],[b]) => (a < b ? -1 : 1));
+  const amounts = open.map(([,v]) => v);
+  if (open.length > MAX_EXACT_PEOPLE || amounts.reduce((a,b) => a+b, 0) !== 0) return { transfers: largestFirst(net), exact: false };
+  return { transfers: zeroSumGroups(amounts).flatMap(g => largestFirst(Object.fromEntries(g.map(i => open[i])))), exact: true };
+}
+export const optimizeSettlements = (net: Record<string,number>): Transfer[] => settlementPlan(net).transfers;

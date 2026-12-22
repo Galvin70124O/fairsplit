@@ -11,6 +11,7 @@ import type { PrismaClient, SplitMethod } from "@prisma/client";
 import { calculateSplit, formatRupees, groupBalances, optimizeSettlements } from "./money.js";
 import { newInviteCode } from "./inviteCode.js";
 import { periodOf } from "./recurring.js";
+import { HttpError } from "../middleware/errors.js";
 
 export const DEMO_DOMAIN = "demo.fairsplit";
 export const DEMO_TTL_MS = 24 * 3600 * 1000;
@@ -23,6 +24,10 @@ export function workspaceKeyOf(email: string) {
   return email.toLowerCase().match(new RegExp(`-([a-z0-9]+)@${DEMO_DOMAIN.replace(".", "\\.")}$`))?.[1] ?? null;
 }
 const emailFor = (name: Name, key: string) => `${name === "Galvin" ? "demo" : name.toLowerCase()}-${key}@${DEMO_DOMAIN}`;
+
+const DEMO_FULL = "The demo is full right now. Try again in a little while, or create a free account.";
+/** Every unexpired session workspace, counted by its main user. */
+export const activeDemoMains = (now = new Date()) => ({ isDemo: true, email: { startsWith: "demo-", endsWith: `@${DEMO_DOMAIN}` }, demoExpiresAt: { gt: now } });
 
 const r = (rupees: number) => Math.round(rupees * 100); // rupees -> paise
 /** Deterministic PRNG (mulberry32): every workspace gets the same believable history. */
@@ -41,12 +46,16 @@ type Pay = { payerId: Who; receiverId: Who; amountCents: number; status: "CONFIR
 type Ledger = { payerId: Who; amountCents: number; date: Date; participants: { userId: Who; shareCents: number }[] };
 
 export type DemoOptions =
-  /** A per-session workspace: random key, isDemo users that expire after 24 hours, unusable passwords. */
-  | { mode: "session" }
+  /**
+   * A per-session workspace: random key, isDemo users that expire after 24 hours, unusable passwords.
+   * `cap`: refuse (503) once that many are active. `replaces`: the old workspace's main user, claimed so that
+   * several resets at once can only build one new workspace (409 for the rest).
+   */
+  | { mode: "session"; cap?: number; replaces?: string }
   /** `npm run db:demo`: the fixed @example.com logins (password123) as a persistent local workspace. */
   | { mode: "seed"; passwordHash: string };
 
-export type DemoWorkspace = { key: string; galvinId: string; userIds: string[]; expiresAt: Date | null; counts: Record<string, number>; ms: number };
+export type DemoWorkspace = { key: string; galvinId: string; groupId: string; userIds: string[]; expiresAt: Date | null; counts: Record<string, number>; ms: number };
 
 export async function buildDemoWorkspace(prisma: PrismaClient, now: Date, opts: DemoOptions = { mode: "session" }): Promise<DemoWorkspace> {
   const started = Date.now();
@@ -58,6 +67,10 @@ export async function buildDemoWorkspace(prisma: PrismaClient, now: Date, opts: 
   const key = opts.mode === "seed" ? "seed" : randomBytes(6).toString("hex");
   const id = (k: string) => `dw-${key}-${k}`;
   const expiresAt = opts.mode === "session" ? new Date(now.getTime() + DEMO_TTL_MS) : null;
+
+  const { cap, replaces } = opts.mode === "session" ? opts : {};
+  // Cheap early answer; the check that counts is inside the transaction below.
+  if (cap !== undefined && (await prisma.user.count({ where: activeDemoMains(now) })) >= cap) throw new HttpError(503, DEMO_FULL);
 
   // Categories are reference data: make sure they exist (a fresh database may only have run migrations).
   const cat: Record<string, string> = {};
@@ -259,20 +272,29 @@ export async function buildDemoWorkspace(prisma: PrismaClient, now: Date, opts: 
     notificationRows.push({ id: randomUUID(), userId: G, type: "SETTLEMENT_REMINDER", createdAt: s.date, message: `${nameOf(s.receiverId)} confirmed your ${formatRupees(s.amountCents)} payment in Room 214.` });
 
   // ---- One transaction ---------------------------------------------------------------------------
-  await prisma.$transaction([
-    prisma.user.createMany({ data: users }),
-    prisma.group.createMany({ data: groups.map(g => ({ id: g.id, name: g.name, inviteCode: newInviteCode(), ownerId: G, createdAt: day(5, 1) })) }),
-    prisma.groupMember.createMany({ data: groups.flatMap(g => g.members.map(userId => ({ id: randomUUID(), groupId: g.id, userId, role: userId === G ? "OWNER" : "MEMBER" }))) }),
-    prisma.recurringExpense.createMany({ data: templateRows }),
-    prisma.expense.createMany({ data: expenseRows }),
-    prisma.expenseParticipant.createMany({ data: participantRows }),
-    prisma.settlement.createMany({ data: settlementRows }),
-    prisma.budget.createMany({ data: budgetRows }),
-    prisma.notification.createMany({ data: notificationRows }),
-  ]);
+  await prisma.$transaction(async tx => {
+    if (cap !== undefined) {
+      // The lock is held until this commits, so two requests can't both take the last slot.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('demo-cap'))`;
+      if ((await tx.user.count({ where: activeDemoMains(now) })) >= cap) throw new HttpError(503, DEMO_FULL);
+    }
+    if (replaces) {
+      const claimed = await tx.user.updateMany({ where: { id: replaces, isDemo: true, demoExpiresAt: { gt: now } }, data: { demoExpiresAt: new Date(0) } });
+      if (!claimed.count) throw new HttpError(409, "This demo has already been reset. Reload the page.");
+    }
+    await tx.user.createMany({ data: users });
+    await tx.group.createMany({ data: groups.map(g => ({ id: g.id, name: g.name, inviteCode: newInviteCode(), ownerId: G, createdAt: day(5, 1) })) });
+    await tx.groupMember.createMany({ data: groups.flatMap(g => g.members.map(userId => ({ id: randomUUID(), groupId: g.id, userId, role: userId === G ? "OWNER" : "MEMBER" }))) });
+    await tx.recurringExpense.createMany({ data: templateRows });
+    await tx.expense.createMany({ data: expenseRows });
+    await tx.expenseParticipant.createMany({ data: participantRows });
+    await tx.settlement.createMany({ data: settlementRows });
+    await tx.budget.createMany({ data: budgetRows });
+    await tx.notification.createMany({ data: notificationRows });
+  }, { maxWait: 15_000, timeout: 30_000 });
 
   return {
-    key, galvinId: G, userIds: users.map(x => x.id), expiresAt, ms: Date.now() - started,
+    key, galvinId: G, groupId: groups[0].id, userIds: users.map(x => x.id), expiresAt, ms: Date.now() - started,
     counts: { users: users.length, groups: groups.length, members: groups.reduce((a, g) => a + g.members.length, 0), expenses: expenseRows.length,
       participants: participantRows.length, settlements: settlementRows.length, templates: templateRows.length, budgets: budgetRows.length, notifications: notificationRows.length },
   };
@@ -314,6 +336,10 @@ export async function cleanupExpiredDemos(prisma: PrismaClient, now = new Date()
   const expired = await prisma.user.findMany({ where: { isDemo: true, demoExpiresAt: { lt: now } }, select: { email: true } });
   const keys = [...new Set(expired.map(x => workspaceKeyOf(x.email)).filter((k): k is string => !!k))];
   let removed = 0;
-  for (const key of keys) removed += await deleteDemoUsers(prisma, await workspaceUsers(prisma, key));
-  return { workspaces: keys.length, users: removed };
+  let workspaces = 0;
+  for (const key of keys) {
+    try { removed += await deleteDemoUsers(prisma, await workspaceUsers(prisma, key)); workspaces++; }
+    catch (e) { console.error(`Demo cleanup of workspace ${key} failed:`, e); }
+  }
+  return { workspaces, users: removed };
 }

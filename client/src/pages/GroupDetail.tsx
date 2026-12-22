@@ -24,7 +24,7 @@ type Payment = {
 };
 type Transfer = { from: string; to: string; amountCents: number };
 type Tab = "expenses" | "balances" | "settle" | "recurring";
-type SettleUp = { balances: Record<string, number>; transfers: Transfer[]; pending: Payment[]; reminders: Record<string, string> };
+type SettleUp = { balances: Record<string, number>; transfers: Transfer[]; exact: boolean; pending: Payment[]; reminders: Record<string, string> };
 
 const methodText = (p: Payment) => (p.method === "CASH" ? "Cash" : p.reference ? `UPI · ${p.reference}` : "UPI");
 
@@ -214,7 +214,7 @@ export default function GroupDetail({ id, me, go, onEdit }: { id: string; me?: U
       {tab === "settle" && (
         <TabPanel id="group" tab="settle">
           <section className="section">
-            <div className="section-head"><h2>Suggested payments</h2><small>The fewest payments that square the group</small></div>
+            <div className="section-head"><h2>Suggested payments</h2><small>{s?.exact ? "The fewest payments that square the group" : "Payments that square the group"}</small></div>
             {!s ? <SkeletonCards count={2} /> : transfers.length ? (
               <div className="handoffs">
                 {transfers.map(t => {

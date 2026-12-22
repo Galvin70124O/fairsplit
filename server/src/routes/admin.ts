@@ -4,7 +4,7 @@ import { createRouter } from "../lib/router.js";
 import { requireAdmin } from "../lib/admin.js";
 import { signToken } from "../lib/token.js";
 import { HttpError } from "../middleware/errors.js";
-import { DEMO_DOMAIN, buildDemoWorkspace, deleteDemoUsers, workspaceKeyOf, workspaceUsers } from "../lib/demoWorkspace.js";
+import { DEMO_DOMAIN, activeDemoMains, buildDemoWorkspace, deleteDemoUsers, workspaceKeyOf, workspaceUsers } from "../lib/demoWorkspace.js";
 
 /** Admin-only routes; everyone else gets 404 from requireAdmin. */
 export const adminRouter = createRouter();
@@ -18,7 +18,7 @@ adminRouter.get("/stats", async (_req, res) => {
     prisma.group.count({ where: { owner: real } }),
     prisma.expense.count({ where: { payer: real } }),
     prisma.settlement.count({ where: { payer: real } }),
-    prisma.user.count({ where: { isDemo: true, email: { startsWith: "demo-", endsWith: `@${DEMO_DOMAIN}` }, demoExpiresAt: { gt: new Date() } } }),
+    prisma.user.count({ where: activeDemoMains() }),
     // Receipt photos live in Postgres, so they count against Neon's 1 GB free storage: all of them, demo ones too.
     prisma.receipt.aggregate({ _count: true, _sum: { size: true } }),
   ]);
