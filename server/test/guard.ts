@@ -23,6 +23,8 @@ if (testUrl) {
   process.env.NODE_ENV = "test";
   process.env.JWT_SECRET ||= "api-test-secret";
   process.env.AUTH_RATE_LIMIT ||= "1000"; // tests log in a lot; the limiter itself is tested separately
+  process.env.DEMO_MAX_ACTIVE = "10000"; // test runs pile up demos; the cap test sets its own
+  process.env.DEMO_WRITE_LIMIT ||= "1000";
   process.env.ADMIN_EMAILS = "api-admin@test.local"; // the admin account the demo-mode tests sign in as
 } else {
   console.warn("API tests skipped: set TEST_DATABASE_URL to a disposable Postgres database to run them (never the live one).");

@@ -25,7 +25,8 @@ Live: https://fairsplit-hw7i.onrender.com
 - **Group insights:** a split ring showing each member's share of the group's spending over the last 3 months, and a fairness level showing who has been fronting the money. Both come from `GET /api/groups/:id/shares`, which totals every expense in the window, including former members.
 - **Sounds:** optional click and confirmation sounds made with the Web Audio API (no audio files), with a light vibration on Android. On by default; turn them off on the Profile page.
 - **Public pages:** the landing page, `/features` and `/how-it-works`. Signed-in users can still open them, with a "Go to app" button.
-- **Demo mode (admins only):** the Admin page launches a complete sample workspace in a new tab, for showing FairSplit to people. Each workspace is isolated, expires after 24 hours and can be reset from its banner.
+- **Try a demo:** the landing page button opens a private sample group without sign-up, through `POST /api/demo`. It takes no input. Each address can start 5 demos (and 5 resets) an hour and 10 demos a day, a demo can make 100 changes per 15 minutes (`DEMO_WRITE_LIMIT`), at most 30 workspaces exist at once (`DEMO_MAX_ACTIVE`; 0 turns it off), and each is deleted after 24 hours. Demo users can't join real groups or upload photos.
+- **Demo mode for admins:** the Admin page launches the same sample workspace in a new tab, for showing FairSplit to people. Admin demos count towards the 30.
 
 ## Stack
 

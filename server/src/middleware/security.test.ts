@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import express from "express";
 import request from "supertest";
-import { createAuthLimiter } from "./security.js";
+import { createAuthLimiter, createDailyDemoLimiter, createDemoWriteLimiter, ipKey, visitorKey } from "./security.js";
 import { errors } from "./errors.js";
 
 describe("auth rate limit", () => {
@@ -43,5 +43,43 @@ describe("error responses", () => {
     const bad = await request(app).post("/echo").set("Content-Type", "application/json").send("{not json");
     expect(bad.status).toBe(400);
     expect(bad.body).toEqual({ error: "Request body isn't valid JSON" });
+  });
+});
+
+describe("demo rate limit key", () => {
+  it("counts an IPv4 address as itself and a whole IPv6 /64 as one visitor", () => {
+    expect(ipKey("203.0.113.7")).toBe("203.0.113.7");
+    expect(ipKey("::ffff:203.0.113.7")).toBe("::ffff:203.0.113.7");
+    expect(ipKey("2001:db8:1:2:aaaa::1")).toBe(ipKey("2001:0db8:0001:0002:bbbb:cccc:dddd:eeee"));
+    expect(ipKey("2001:db8::1")).toBe(ipKey("2001:db8:0:0:ffff::9"));
+    expect(ipKey("2001:db8:1:2::1")).not.toBe(ipKey("2001:db8:1:3::1"));
+  });
+});
+
+describe("demo limits", () => {
+  it("on Render, counts the visitor Cloudflare names, not Render's proxy; elsewhere ignores that header", () => {
+    const req = { ip: "10.226.0.1", get: (h: string) => (h === "cf-connecting-ip" ? "203.0.113.9" : undefined) } as never;
+    expect(visitorKey(req)).toBe("10.226.0.1");
+    vi.stubEnv("RENDER", "true");
+    expect(visitorKey(req)).toBe("203.0.113.9");
+    vi.unstubAllEnvs();
+  });
+  it("stops one address after 10 demo starts in a day, however they are spread out", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const app = express().post("/", createDailyDemoLimiter(), (_q, r) => { r.sendStatus(201); });
+      for (let i = 0; i < 10; i++) { expect((await request(app).post("/")).status).toBe(201); vi.setSystemTime(Date.now() + 2 * 3600e3); }
+      expect((await request(app).post("/")).status).toBe(429);
+      vi.setSystemTime(Date.now() + 5 * 3600e3); // past 24 hours from the first one
+      expect((await request(app).post("/")).status).toBe(201);
+    } finally { vi.useRealTimers(); }
+  });
+  it("limits writes made with a demo token, not reads or cookie requests", async () => {
+    const app = express().use(createDemoWriteLimiter(2)).use((_q, r) => { r.sendStatus(200); });
+    const demo = { Authorization: "Bearer x" };
+    for (let i = 0; i < 2; i++) expect((await request(app).post("/").set(demo)).status).toBe(200);
+    expect((await request(app).post("/").set(demo)).status).toBe(429);
+    expect((await request(app).get("/").set(demo)).status).toBe(200);
+    expect((await request(app).post("/")).status).toBe(200);
   });
 });

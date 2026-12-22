@@ -90,13 +90,15 @@ export default function App() {
   useEffect(() => { document.title = ready && !isMarketing(path) ? APP_TITLE : TITLES[path]; }, [path, ready]);
 
   /** Asks the server who is signed in (cookie, or this tab's demo token). Always starts from an empty request cache. */
-  const checkSession = () => {
+  const checkSession = (demoGroup?: string) => {
     newPageView();
     if (!mightBeSignedIn()) { setMe(undefined); setSession("out"); return Promise.resolve(); }
     return api("/auth/me").then((u: User) => {
       setMe(u); setSession("in");
-      const link = takeLink();
-      if (link?.kind === "join") { setJoinCode(link.code); go("join"); }
+      // A demo can't join groups, so it leaves a pending invite link for the visitor's real account.
+      const link = u.isDemo ? undefined : takeLink();
+      if (demoGroup) openGroup(demoGroup);
+      else if (link?.kind === "join") { setJoinCode(link.code); go("join"); }
       else if (link?.kind === "group") openGroup(link.id);
       // Signed in: /signin and /register lead to the app; /features and /how-it-works stay.
       if (!isMarketing(currentPath()) && window.location.pathname !== "/") { window.history.replaceState(null, "", "/"); setPath("/"); }
@@ -107,6 +109,8 @@ export default function App() {
     });
   };
   useEffect(() => { checkSession(); }, []);
+  /** "Try a demo": sign this tab in to the new workspace and open its sample group. */
+  const enterDemo = (token: string, group: string) => { setDemoToken(token); return checkSession(group); };
 
   const navigate = (p: PublicPath) => { window.history.pushState(null, "", p); setPath(p); window.scrollTo(0, 0); };
   // Leaving the sheet after a save remounts the page underneath, so it shows the new expense.
@@ -126,7 +130,7 @@ export default function App() {
     await signOut();
     setMe(undefined); setPage("dashboard"); setGroupId(""); setEditId(""); setSession("out");
     // A demo tab was opened by the Admin page: close it; if the browser won't, show the landing page.
-    if (demo) window.close();
+    if (demo && window.opener) window.close();
     navigate("/");
   };
 
@@ -139,8 +143,8 @@ export default function App() {
   if (session === "checking") return <div className="boot" role="status" aria-label="Loading FairSplit"><LogoMark size={44} /></div>;
   if (!ready) {
     return path === "/"
-      ? <Landing path={path} navigate={navigate} signedIn={false} />
-      : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={checkSession} next={pendingLink()} />;
+      ? <Landing path={path} navigate={navigate} signedIn={false} onDemo={enterDemo} />
+      : <Auth mode={path === "/register" ? "register" : "signin"} navigate={navigate} done={() => checkSession()} next={pendingLink()} />;
   }
 
   const sheet = phone && isSheet(page);

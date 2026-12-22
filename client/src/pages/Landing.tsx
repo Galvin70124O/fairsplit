@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { startDemo } from "../api";
+import { ErrorText, Spinner, WakeNote, useSlow } from "../ui";
 import ReceiptCard from "../Receipt";
 import HandoffCard from "../Handoff";
 import { Cta, GroupRingCard, MarketingShell, SAMPLE_RECEIPT, color, person } from "./Marketing";
@@ -47,7 +50,21 @@ const TEASE_STEPS = [
   ["Settle with UPI", "Pay, they confirm, all square.", MINI.settle],
 ] as const;
 
-export default function Landing(nav: Nav) {
+export default function Landing(nav: Nav & { onDemo: (token: string, groupId: string) => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const slow = useSlow(busy);
+  // If the visitor has moved on (e.g. to Sign in) when the demo arrives, don't switch them into it.
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  async function tryDemo() {
+    setBusy(true); setErr("");
+    try {
+      const r = await startDemo();
+      if (here.current) await nav.onDemo(r.token, r.groupId);
+    } catch (e: any) { setErr(e.message); }
+    finally { setBusy(false); }
+  }
   const to = (p: PublicPath) => (e: React.MouseEvent) => { e.preventDefault(); nav.navigate(p); };
   return (
     <MarketingShell {...nav}>
@@ -57,8 +74,13 @@ export default function Landing(nav: Nav) {
           <p>Rent, mess fees, the 2 a.m. Maggi run. FairSplit keeps track of who paid for what in your room, trip or project team, splits every bill to the paisa, and works out who should pay whom to square up.</p>
           <div className="lp-cta">
             <a href="/register" data-sound="click" className="btn primary" onClick={to("/register")}>Start splitting, it's free</a>
-            <a href="/how-it-works" data-sound="click" className="btn" onClick={to("/how-it-works")}>See how it works</a>
+            <button type="button" data-sound="click" className="btn" onClick={tryDemo} disabled={busy}>
+              {busy ? <><Spinner /> Setting up your demo…</> : "Try a demo"}
+            </button>
           </div>
+          <p className="lp-demo-note">No sign-up. A private sample group with made-up data, deleted after 24 hours.</p>
+          <WakeNote show={slow} />
+          <ErrorText text={err} />
         </div>
         {/* Papers on a table: tilted and overlapping, they straighten when you hover the stack. */}
         <div className="lp-stage" aria-hidden="true">

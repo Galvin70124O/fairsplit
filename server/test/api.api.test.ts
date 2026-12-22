@@ -468,6 +468,179 @@ describe.skipIf(!apiTestsEnabled)("FairSplit API", () => {
     });
   });
 
+  describe("public demo (Try a demo)", () => {
+    const start = (ip: string, body: object = {}) => web(request(app).post("/api/demo")).set("X-Forwarded-For", ip).send(body);
+    const asDemo = (token: string) => as({ token, id: "", name: "demo" });
+    const activeDemos = () => prisma.user.count({ where: { isDemo: true, email: { startsWith: "demo-", endsWith: "@demo.fairsplit" }, demoExpiresAt: { gt: new Date() } } });
+    const statuses = (rs: request.Response[]) => rs.map(r => r.status).sort();
+
+    it("needs the app's own CSRF header", async () => {
+      expect((await request(app).post("/api/demo").set("X-Forwarded-For", "203.0.113.1")).status).toBe(403);
+    });
+    it("opens a fresh sample group without sign-up, ignoring anything sent with the request", async () => {
+      const real = await groupWith(users.Owner, [users.Member]);
+      const r = await start("203.0.113.2", { userId: users.Owner.id, groupId: real.id, role: "OWNER", email: `owner.${run}@test.local`, expiresAt: "2099-01-01" });
+      expect(r.status).toBe(201);
+      const me = (await asDemo(r.body.token).get("/api/auth/me")).body;
+      expect(me).toMatchObject({ isDemo: true, isAdmin: false });
+      expect(me.id).not.toBe(users.Owner.id);
+      const groups = (await asDemo(r.body.token).get("/api/groups")).body;
+      expect(groups.map((g: any) => g.id)).not.toContain(real.id);
+      expect(groups.find((g: any) => g.id === r.body.groupId)?.name).toBe("Room 214");
+      expect(new Date(r.body.expiresAt).getTime() - Date.now()).toBeLessThan(24.1 * 3600e3);
+    });
+    it("lets one address start 5 demos an hour, then says to wait", async () => {
+      for (let i = 0; i < 5; i++) expect((await start("203.0.113.3")).status).toBe(201);
+      const r = await start("203.0.113.3");
+      expect(r.status).toBe(429);
+      expect(r.body.error).toMatch(/wait/i);
+      expect((await start("203.0.113.4")).status).toBe(201); // other addresses aren't affected
+    });
+    it("counts several requests at once from one address, and builds only one demo", async () => {
+      const before = await activeDemos();
+      const rs = await Promise.all(Array.from({ length: 8 }, () => start("203.0.113.5")));
+      expect(statuses(rs)).toEqual([201, 409, 409, 409, 409, 429, 429, 429]);
+      expect(await activeDemos()).toBe(before + 1);
+    });
+    it("gives a double click one demo", async () => {
+      const before = await activeDemos();
+      const rs = await Promise.all([start("203.0.113.6"), start("203.0.113.6")]);
+      expect(statuses(rs)).toEqual([201, 409]);
+      expect(await activeDemos()).toBe(before + 1);
+    });
+    it("never goes over the active-demo cap, even when many arrive at once", async () => {
+      const cap = (await activeDemos()) + 2;
+      process.env.DEMO_MAX_ACTIVE = String(cap);
+      try {
+        const rs = await Promise.all(Array.from({ length: 6 }, (_, i) => start(`198.51.100.${i + 1}`)));
+        expect(statuses(rs)).toEqual([201, 201, 503, 503, 503, 503]);
+        expect(rs.some(r => /demo is full/i.test(r.body.error))).toBe(true);
+        expect(await activeDemos()).toBe(cap);
+        // Resetting replaces a demo, so it still works when every slot is taken.
+        const token = rs.find(r => r.status === 201)!.body.token;
+        expect((await asDemo(token).post("/api/demo/reset").set("X-Forwarded-For", "198.51.100.50")).status).toBe(200);
+        expect(await activeDemos()).toBe(cap);
+      } finally { process.env.DEMO_MAX_ACTIVE = "10000"; }
+    });
+    it("can't be multiplied by resetting several times at once", async () => {
+      const token = (await start("203.0.113.7")).body.token, before = await activeDemos();
+      const rs = await Promise.all(Array.from({ length: 4 }, () => asDemo(token).post("/api/demo/reset").set("X-Forwarded-For", "203.0.113.8")));
+      expect(rs.filter(r => r.status === 200)).toHaveLength(1);
+      expect(rs.every(r => [200, 401, 409].includes(r.status))).toBe(true);
+      expect(await activeDemos()).toBe(before);
+    });
+    it("limits resets per address too", async () => {
+      let token = (await start("203.0.113.9")).body.token;
+      for (let i = 0; i < 5; i++) token = (await asDemo(token).post("/api/demo/reset").set("X-Forwarded-For", "203.0.113.10")).body.token;
+      expect((await asDemo(token).post("/api/demo/reset").set("X-Forwarded-For", "203.0.113.10")).status).toBe(429);
+    });
+    it("stops accepting a token the moment its demo expires, before the cleanup runs", async () => {
+      const token = (await start("203.0.113.11")).body.token;
+      const { id } = (await asDemo(token).get("/api/auth/me")).body;
+      await prisma.user.update({ where: { id }, data: { demoExpiresAt: new Date(Date.now() - 1000) } });
+      expect((await asDemo(token).get("/api/groups")).status).toBe(401);
+      expect((await asDemo(token).post("/api/demo/reset")).status).toBe(401);
+    });
+    it("can't upload photos into the database", async () => {
+      const r = await start("203.0.113.12");
+      const g = (await asDemo(r.body.token).get(`/api/groups/${r.body.groupId}?take=1`)).body;
+      const me = (await asDemo(r.body.token).get("/api/auth/me")).body;
+      const mine = (await prisma.expense.findFirst({ where: { groupId: g.id } })).id;
+      await prisma.expense.update({ where: { id: mine }, data: { payerId: me.id } });
+      const up = await web(request(app).put(`/api/expenses/${mine}/receipt`)).set("Authorization", `Bearer ${r.body.token}`).set("Content-Type", "image/jpeg").send(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]));
+      expect(up.status).toBe(403);
+      expect(await prisma.receipt.count({ where: { expenseId: mine } })).toBe(0);
+    });
+    it("builds at most 3 at a time, so a burst can't take every database connection", async () => {
+      const rs = await Promise.all(Array.from({ length: 6 }, (_, i) => start(`192.0.2.${i + 1}`)));
+      expect(statuses(rs)).toEqual([201, 201, 201, 503, 503, 503]);
+    });
+    it("won't take a demo token as a session cookie", async () => {
+      const token = (await start("203.0.113.14")).body.token;
+      const asCookie = () => as({ cookie: `fs_session=${token}`, id: "", name: "demo" });
+      expect((await asCookie().get("/api/groups")).status).toBe(401);
+      expect((await asCookie().post("/api/groups", { name: "Via cookie" })).status).toBe(401);
+    });
+    it("refuses repeat bills that would break or flood the hourly job", async () => {
+      const g = await groupWith(users.Owner, []);
+      const bill = (extra: object) => as(users.Owner).post("/api/expenses", equalExpense(g.id, users.Owner, [users.Owner], "10", { repeatMonthly: { dayOfMonth: 5 }, ...extra }));
+      expect((await bill({ splitMethod: "SHARES", participants: [{ userId: users.Owner.id, value: 0.001 }] })).status).toBe(400);
+      expect((await bill({ date: "1970-01-01" })).status).toBe(400);
+      expect(await prisma.recurringExpense.count({ where: { groupId: g.id } })).toBe(0);
+    });
+    it("one broken template doesn't stop the others", async () => {
+      const g = await groupWith(users.Owner, []);
+      const template = (description: string, value: number) => prisma.recurringExpense.create({ data: { description, amountCents: 1000, frequency: "MONTHLY", startDate: new Date(), nextRunAt: new Date(Date.now() - 1000), dayOfMonth: 5,
+        splitMethod: "SHARES", groupId: g.id, categoryId: cat.Food, payerId: users.Owner.id, participantIds: [users.Owner.id], participantValues: [value] } });
+      const bad = await template("Broken", 0);
+      await template("Fine", 100);
+      await materialiseDue(prisma, { groupId: g.id });
+      expect(await prisma.expense.count({ where: { groupId: g.id, description: "Fine" } })).toBe(1);
+      await prisma.recurringExpense.delete({ where: { id: bad.id } });
+    });
+    it("one demo that can't be deleted doesn't stop the cleanup of others", async () => {
+      const { cleanupExpiredDemos } = await import("../src/lib/demoWorkspace.js");
+      const stuck = (await start("203.0.113.15")).body.token, gone = (await start("203.0.113.16")).body.token;
+      const a = (await asDemo(stuck).get("/api/auth/me")).body, b = (await asDemo(gone).get("/api/auth/me")).body;
+      // A real member in a demo group makes deleteDemoUsers refuse that workspace.
+      const g = await prisma.group.findFirst({ where: { ownerId: a.id } });
+      await prisma.groupMember.create({ data: { groupId: g.id, userId: users.Outsider.id } });
+      await prisma.user.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { demoExpiresAt: new Date(Date.now() - 1000) } });
+      await cleanupExpiredDemos(prisma);
+      expect(await prisma.user.findUnique({ where: { id: b.id } })).toBeNull();
+      expect(await prisma.user.findUnique({ where: { id: a.id } })).not.toBeNull();
+      await prisma.groupMember.delete({ where: { groupId_userId: { groupId: g.id, userId: users.Outsider.id } } });
+    });
+    it("can't read or change a real user's data", async () => {
+      const g = await groupWith(users.Owner, [users.Member]);
+      const e = (await as(users.Owner).post("/api/expenses", equalExpense(g.id, users.Owner, [users.Owner, users.Member], "200", { repeatMonthly: { dayOfMonth: 5 } }))).body;
+      const pay = (await as(users.Member).post(`/api/groups/${g.id}/settlements`, { receiverId: users.Owner.id, amount: "10", method: "CASH" })).body;
+      const rec = (await prisma.recurringExpense.findFirst({ where: { groupId: g.id } })).id;
+      const snapshot = async () => JSON.stringify(await Promise.all([
+        prisma.group.findUnique({ where: { id: g.id }, include: { members: { orderBy: { userId: "asc" } } } }),
+        prisma.expense.findMany({ where: { groupId: g.id }, include: { participants: { orderBy: { userId: "asc" } } }, orderBy: { id: "asc" } }),
+        prisma.settlement.findMany({ where: { groupId: g.id }, orderBy: { id: "asc" } }),
+        prisma.recurringExpense.findMany({ where: { groupId: g.id } }),
+        prisma.notification.count({ where: { userId: { in: [users.Owner.id, users.Member.id] } } }),
+      ]));
+      const before = await snapshot();
+
+      const r = await start("203.0.113.13");
+      const d = asDemo(r.body.token), demoGroup = r.body.groupId as string;
+      const me: U = { id: (await d.get("/api/auth/me")).body.id, name: "demo" };
+      const attempts: [string, request.Response, number[]][] = [
+        ["read group", await d.get(`/api/groups/${g.id}`), [404]],
+        ["read settle up", await d.get(`/api/groups/${g.id}/settlements`), [404]],
+        ["read shares", await d.get(`/api/groups/${g.id}/shares`), [403]],
+        ["read recurring", await d.get(`/api/recurring?groupId=${g.id}`), [404]],
+        ["read expense", await d.get(`/api/expenses/${e.id}`), [404]],
+        ["read receipt", await d.get(`/api/expenses/${e.id}/receipt`), [404]],
+        ["invite preview", await d.get(`/api/groups/invite/${g.inviteCode}`), [403]],
+        ["join", await d.post("/api/groups/join", { inviteCode: g.inviteCode }), [403]],
+        ["admin stats", await d.get("/api/admin/stats"), [404]],
+        ["admin delete", await d.del(`/api/admin/demos/${users.Owner.id}`), [404]],
+        ["add expense to real group", await d.post("/api/expenses", equalExpense(g.id, me, [me], "5")), [403]],
+        ["private expense on a real user", await d.post("/api/expenses", { ...equalExpense("", users.Owner, [users.Owner], "5"), groupId: null }), [403]],
+        ["real participant in demo group", await d.post("/api/expenses", equalExpense(demoGroup, me, [me, users.Owner], "5")), [400]],
+        ["pay a real user from demo group", await d.post(`/api/groups/${demoGroup}/settlements`, { receiverId: users.Owner.id, amount: "1", method: "CASH" }), [400]],
+        ["hand demo group to a real user", await d.post(`/api/groups/${demoGroup}/owner`, { userId: users.Owner.id, confirmName: "Room 214" }), [400]],
+        ["edit expense", await d.put(`/api/expenses/${e.id}`, equalExpense(g.id, me, [me], "1")), [403]],
+        ["delete expense", await d.del(`/api/expenses/${e.id}`), [403]],
+        ["delete receipt", await d.del(`/api/expenses/${e.id}/receipt`), [403]],
+        ["confirm payment", await d.post(`/api/settlements/${pay.id}/confirm`), [403]],
+        ["cancel payment", await d.del(`/api/settlements/${pay.id}`), [403]],
+        ["pause recurring", await d.patch(`/api/recurring/${rec}`, { active: false }), [403]],
+        ["remind", await d.post(`/api/groups/${g.id}/reminders`, { userId: users.Member.id }), [404]],
+        ["rename group", await d.patch(`/api/groups/${g.id}`, { name: "Mine now" }), [404]],
+        ["remove member", await d.del(`/api/groups/${g.id}/members/${users.Member.id}`), [404]],
+        ["delete group", await d.del(`/api/groups/${g.id}`, { confirmName: g.name }), [404]],
+      ];
+      for (const [what, res, allowed] of attempts) expect(allowed, `${what} answered ${res.status}`).toContain(res.status);
+      expect((await d.get(`/api/expenses?groupId=${g.id}`)).body).toEqual([]);
+      expect(await snapshot()).toBe(before);
+    });
+  });
+
   describe("invite links (/join/<code>)", () => {
     const preview = (u: U, code: string) => as(u).get(`/api/groups/invite/${code}`);
     let demoToken: string;

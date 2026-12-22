@@ -8,6 +8,14 @@ const safe=<T,>(f:()=>T,fallback:T)=>{try{return f();}catch{return fallback;}};
 // token in localStorage; remove any leftover once on startup. (Theme, sounds and last category stay in localStorage.)
 safe(()=>localStorage.removeItem("fairsplit_token"),undefined);
 
+/**
+ * The token in a "#demo=<token>" link, accepted only in a tab this site opened (the Admin page does). Anyone can
+ * make a demo, so a link sent to somebody else must not sign them in to it.
+ */
+export function demoFromHash(hash:string,opener:{location:{origin:string}}|null,origin:string){
+  const m=hash.match(/^#demo=([^&]+)$/);
+  return m&&safe(()=>opener?.location.origin===origin,false)?decodeURIComponent(m[1]):null;
+}
 const demoToken=()=>safe(()=>sessionStorage.getItem(DEMO_KEY),null);
 /**
  * Whether GET /api/auth/me is worth asking: this tab has a demo token, or the server's readable "fs_signed_in" hint
@@ -67,6 +75,10 @@ const saved=new Set<()=>void>();
 export const onExpenseSaved=(fn:()=>void)=>{saved.add(fn);return ()=>{saved.delete(fn);};};
 /** Tells every open page that an expense was added or edited, after the server has saved it. */
 export const expenseSaved=()=>{cache.clear();saved.forEach(fn=>fn());};
+
+let starting:Promise<{token:string;groupId:string}>|undefined;
+/** "Try a demo". While one request is running, more clicks share it, so a double click can't make two demos. */
+export const startDemo=()=>starting??=request("/demo",{method:"POST"}).finally(()=>{starting=undefined;});
 
 /** Signs out of whichever session this tab uses; leaving a demo never signs the admin out of other tabs. */
 export async function signOut(){

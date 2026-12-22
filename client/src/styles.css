@@ -596,6 +596,8 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .lp-hero p { margin-top: 20px; font-size: 17px; line-height: 26px; color: var(--text-2); max-width: 520px; }
 .lp-hero .lp-cta { display: flex; gap: 8px; margin-top: 28px; flex-wrap: wrap; }
 .lp-hero .lp-cta .btn { height: 46px; padding: 0 22px; font-size: 15px; }
+.lp-hero .lp-demo-note { margin-top: 12px; font-size: 13px; }
+.lp-hero .wake-note, .lp-hero .error { margin-top: 8px; font-size: 13px; text-align: left; }
 .lp-stage { display: grid; gap: 12px; position: relative; }
 .lp-stage > * { user-select: none; }
 /* Papers on a table: tilted and overlapping; hovering the stack straightens them. */

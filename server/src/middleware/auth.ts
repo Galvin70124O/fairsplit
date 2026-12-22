@@ -17,10 +17,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     if (!token) return res.status(401).json({ error: "Authentication required" });
     const payload = verifyToken(token);
     if (!payload) return res.status(401).json({ error: "Invalid or expired session" });
-    if (bearer) {
-      const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { isDemo: true } });
-      if (!user?.isDemo) return res.status(401).json({ error: "Please sign in again" });
-    }
+    const user = await prisma.user.findUnique({ where: { id: payload.userId }, select: { isDemo: true, demoExpiresAt: true } });
+    // Demo workspaces (they have an expiry) work as a Bearer token only, and stop the moment they expire. A missing
+    // user on the cookie path is left to /me, which also clears the cookie.
+    if ((bearer && !user?.isDemo) || (user?.isDemo && user.demoExpiresAt && (!bearer || user.demoExpiresAt < new Date()))) return res.status(401).json({ error: "Please sign in again" });
     req.auth = payload;
     req.authVia = bearer ? "bearer" : "cookie";
     next();

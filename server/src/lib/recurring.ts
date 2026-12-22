@@ -40,38 +40,43 @@ export async function materialiseDue(prisma: PrismaClient, opts: { now?: Date; g
   };
   let created = 0;
   for (const t of await prisma.recurringExpense.findMany({ where, include: { group: { select: { name: true, members: { select: { userId: true } } } } } })) {
-    let due = t.nextRunAt;
-    for (let guard = 0; due <= now && guard < 24; guard++) {
-      // Everyone on the bill must still be in the group; otherwise pause instead of guessing a new split.
-      const members = new Set(t.group?.members.map(m => m.userId) ?? [t.payerId]);
-      if (t.groupId && ![t.payerId, ...t.participantIds].every(id => members.has(id))) {
-        await prisma.recurringExpense.update({ where: { id: t.id }, data: { active: false } });
-        await prisma.notification.create({ data: { userId: t.payerId, type: "RECURRING_EXPENSE", message: `"${t.description}" was paused because someone on the bill left ${t.group?.name ?? "the group"}.` } });
-        break;
+    // One bad template must not stop everyone else's bills.
+    try {
+      let due = t.nextRunAt;
+      for (let guard = 0; due <= now && guard < 24; guard++) {
+        // Everyone on the bill must still be in the group; otherwise pause instead of guessing a new split.
+        const members = new Set(t.group?.members.map(m => m.userId) ?? [t.payerId]);
+        if (t.groupId && ![t.payerId, ...t.participantIds].every(id => members.has(id))) {
+          await prisma.recurringExpense.update({ where: { id: t.id }, data: { active: false } });
+          await prisma.notification.create({ data: { userId: t.payerId, type: "RECURRING_EXPENSE", message: `"${t.description}" was paused because someone on the bill left ${t.group?.name ?? "the group"}.` } });
+          break;
+        }
+        const period = periodOf(due), next = nextOccurrence(due, t.dayOfMonth);
+        const shares = templateShares(t);
+        try {
+          await prisma.$transaction([
+            prisma.expense.create({
+              data: {
+                description: t.description, amountCents: t.amountCents, date: due, categoryId: t.categoryId, groupId: t.groupId, payerId: t.payerId,
+                splitMethod: t.splitMethod, recurringExpenseId: t.id, recurringPeriod: period,
+                participants: { create: t.participantIds.map((userId, i) => ({ userId, shareCents: shares[i], value: t.participantValues[i] ?? 1 })) },
+              },
+            }),
+            prisma.recurringExpense.updateMany({ where: { id: t.id, nextRunAt: due }, data: { nextRunAt: next, lastRunAt: now } }),
+          ]);
+          created++;
+          const notify = [...new Set([t.payerId, ...t.participantIds])];
+          await prisma.notification.createMany({ data: notify.map(userId => ({ userId, type: "RECURRING_EXPENSE" as const,
+            message: `${t.description} (${formatRupees(t.amountCents)}) was added${t.group ? ` to ${t.group.name}` : ""} as the monthly bill for ${due.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}.` })) });
+        } catch (e) {
+          if (!isUnique(e)) throw e;
+          // Someone else created this month's bill first: just make sure the template moves past it.
+          await prisma.recurringExpense.updateMany({ where: { id: t.id, nextRunAt: due }, data: { nextRunAt: next } });
+        }
+        due = next;
       }
-      const period = periodOf(due), next = nextOccurrence(due, t.dayOfMonth);
-      const shares = templateShares(t);
-      try {
-        await prisma.$transaction([
-          prisma.expense.create({
-            data: {
-              description: t.description, amountCents: t.amountCents, date: due, categoryId: t.categoryId, groupId: t.groupId, payerId: t.payerId,
-              splitMethod: t.splitMethod, recurringExpenseId: t.id, recurringPeriod: period,
-              participants: { create: t.participantIds.map((userId, i) => ({ userId, shareCents: shares[i], value: t.participantValues[i] ?? 1 })) },
-            },
-          }),
-          prisma.recurringExpense.updateMany({ where: { id: t.id, nextRunAt: due }, data: { nextRunAt: next, lastRunAt: now } }),
-        ]);
-        created++;
-        const notify = [...new Set([t.payerId, ...t.participantIds])];
-        await prisma.notification.createMany({ data: notify.map(userId => ({ userId, type: "RECURRING_EXPENSE" as const,
-          message: `${t.description} (${formatRupees(t.amountCents)}) was added${t.group ? ` to ${t.group.name}` : ""} as the monthly bill for ${due.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}.` })) });
-      } catch (e) {
-        if (!isUnique(e)) throw e;
-        // Someone else created this month's bill first: just make sure the template moves past it.
-        await prisma.recurringExpense.updateMany({ where: { id: t.id, nextRunAt: due }, data: { nextRunAt: next } });
-      }
-      due = next;
+    } catch (e) {
+      console.error(`Recurring bill ${t.id} failed:`, e);
     }
   }
   return created;
