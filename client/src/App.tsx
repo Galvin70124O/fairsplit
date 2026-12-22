@@ -16,6 +16,7 @@ import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
 import JoinGroup from "./pages/Join";
 import InstallHint from "./InstallHint";
+import { useToast } from "./toast";
 import { parseLink, pendingLink, rememberLink, takeLink } from "./links";
 
 // Desktop top nav.
@@ -230,11 +231,12 @@ function UserMenu({ me, dark, toggleTheme, logout, openProfile, openAdmin, openB
 /** Slim bar across the top of a demo workspace. */
 function DemoBanner({ expiresAt, onExit }: { expiresAt?: string | null; onExit: () => void }) {
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const hours = expiresAt ? Math.max(1, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 3600e3)) : 24;
   async function reset() {
     setBusy(true);
     try { const r = await api("/demo/reset", { method: "POST" }); setDemoToken(r.token); window.location.reload(); }
-    catch { setBusy(false); }
+    catch (e: any) { toast(e.message, "error"); setBusy(false); }
   }
   return (
     <div className="demo-banner" role="status">

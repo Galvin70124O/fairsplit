@@ -598,6 +598,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .lp-hero .lp-cta .btn { height: 46px; padding: 0 22px; font-size: 15px; }
 .lp-hero .lp-demo-note { margin-top: 12px; font-size: 13px; }
 .lp-hero .wake-note, .lp-hero .error { margin-top: 8px; font-size: 13px; text-align: left; }
+.lp-hero .error { color: var(--neg); }
 .lp-stage { display: grid; gap: 12px; position: relative; }
 .lp-stage > * { user-select: none; }
 /* Papers on a table: tilted and overlapping; hovering the stack straightens them. */
